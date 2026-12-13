@@ -103,15 +103,15 @@ export function createPlanet(dev: GLDevice, invalidate: () => void) {
     const { vp: vpMat, view: viewMat, proj: projMat, eye, sun: sunDir, dpr, width: cw, height: ch } = frame
     const timeS = frame.reduced ? 0 : frame.now / 1000
     const cloudOffset = (timeS * .00022) % 1
-    const cloudFade = smoothstep(.08, .34, cam.altKm / EARTH_RADIUS_KM)
+    const cloudFade = smoothstep(.29, .69, cam.altKm / EARTH_RADIUS_KM)
     const scale = 2 * cam.altKm * Math.tan(frame.fov * DEG / 2) * dpr / ch
     // Fetch one footprint throughout a scripted fly-in. Otherwise every
     // intermediate zoom cancels the previous mosaic before it can appear.
     const plan = !cam.manual && intent.kind === 'event'
       ? detailPlan(intent.lat, intent.lon, MAX_DETAIL_SCALE, mobile)
-      : cam.altKm < 1400 ? detailPlan(cam.lat, cam.lon, Math.min(scale, MAX_DETAIL_SCALE), mobile) : null
+      : cam.altKm < 1950 ? detailPlan(cam.lat, cam.lon, Math.min(scale, MAX_DETAIL_SCALE), mobile) : null
     const patch = selectPatch(plan)
-    const detailFade = 1 - smoothstep(480, 1400, cam.altKm)
+    const detailFade = 1 - smoothstep(1100, 2000, cam.altKm)
     // 1. Inertial Hipparcos Starfield (from 6 KB stars.bin!)
     if (starsBuf) {
       gl.disable(gl.DEPTH_TEST)
@@ -229,7 +229,7 @@ export function createPlanet(dev: GLDevice, invalidate: () => void) {
     // 5. Crisp Vector Coastlines (yields gracefully to real 30m DEM island shorelines when loaded!)
     if (coastLines) {
       const baseAlpha = lerp(0.14, 0.035, smoothstep(550, 7000, cam.altKm))
-      const coastAlpha = baseAlpha * (patch.hasDem ? lerp(1.0, 0.22, detailFade) : 1.0)
+      const coastAlpha = baseAlpha * (patch.hasDem ? lerp(1.0, 0.08, detailFade) : 1.0)
       drawHairlines(coastLines, [0.84, 0.81, 0.74], 1.0, coastAlpha, 0, 0, 1.4)
     }
 

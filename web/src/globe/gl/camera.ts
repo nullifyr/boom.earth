@@ -13,9 +13,9 @@ import {
   boomSettlePose,
   boomSweepPose,
   freeShift,
+  freeRect,
   isPhone,
   orbitalNaPose,
-  placePose,
   type Viewport,
 } from '../framing'
 import {
@@ -262,7 +262,25 @@ export class CameraDirector {
       }
       return out
     }
-    if (intent.kind === 'place') return specToCamera(placePose(vp, st.uiInsets, intent.lat, intent.lon), false)
+    if (intent.kind === 'place') {
+      const rect = freeRect(vp, st.uiInsets)
+      const span = Math.max(220, intent.radiusKm * 2.15)
+      let { lat, lon } = intent
+      // All Southwest events span both the Imperial Valley and Tucson.
+      // Centre on the catalog extent, keeping named searches on their pin.
+      const rows = st.catalog?.events
+      if (st.selectedPlace.id === 'all' && rows?.length) {
+        const xs = rows.map(row => row.anchor_lon), ys = rows.map(row => row.anchor_lat)
+        const west = Math.min(...xs), east = Math.max(...xs)
+        if (east - west < 12) {
+          lon = (west + east) / 2
+          lat = (Math.min(...ys) + Math.max(...ys)) / 2
+        }
+      }
+      const pixels = Math.max(240, Math.min(rect.x1 - rect.x0, (rect.y1 - rect.y0) * 1.3))
+      const altKm = clamp(span * vp.height / (2 * Math.tan(19 * Math.PI / 180) * pixels), 420, 1850)
+      return { lat, lon, altKm, pitchDeg: 21, yawDeg: 0, ...freeShift(vp, st.uiInsets) }
+    }
 
     const canChase = phaseCanChase(sample, event, reduced) && !this.interrupted && !!event
     if (canChase && event) {
@@ -284,6 +302,12 @@ export class CameraDirector {
       }
     }
     const settle = boomSettlePose(vp, st.uiInsets, { lat: intent.lat, lon: intent.lon }, intent.spanKm)
-    return specToCamera(settle)
+    const still = specToCamera(settle)
+    if (event?.verdict === 'unresolved') {
+      still.altKm *= isPhone(vp) ? .85 : .69
+      still.pitchDeg = 39
+      still.yawDeg = 24
+    }
+    return still
   }
 }

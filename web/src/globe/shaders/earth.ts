@@ -186,8 +186,7 @@ void main() {
   float lightsOn = 1.0 - smoothstep(-0.12, 0.04, NdL);
   vec3 cityCol = mix(vec3(1.0, 0.46, 0.12), vec3(1.0, 0.80, 0.48), lights * lights * 0.85);
 
-  // GENIUS 0-BYTE TRICK: On close zooms, modulate coarse 4k VIIRS glow by Sentinel-2's bright urban
-  // reflectance + fine high-pass luminance so Tucson's real street grid & neighborhoods sparkle instead of a blurry blob!
+  // Sharpen the coarse light map using daytime reflectance and local contrast.
   float s2Lum = luma(s2Raw);
   float urbanDetail = smoothstep(0.08, 0.28, s2Lum) * (0.35 + 0.65 * smoothstep(0.015, 0.10, length(fwidth(s2Raw))));
   float coarseDamp = mix(2.2, 0.45, demBlend);
@@ -201,7 +200,7 @@ void main() {
   vec3 nightOcean = vec3(0.0022, 0.0042, 0.0085);
   vec3 nightLand = vec3(0.0055, 0.0085, 0.0145) + vec3(0.010, 0.015, 0.024) * luma(dayTex);
   vec3 nightBase = mix(nightLand, nightOcean, ocean) * mix(1.0, moonRelief, demBlend);
-  vec3 moonlitDetail = (vec3(0.004, 0.007, 0.013) + dayTex * vec3(0.065, 0.095, 0.155)) * moonRelief;
+  vec3 moonlitDetail = (vec3(0.008, 0.014, 0.024) + dayTex * vec3(0.075, 0.11, 0.185)) * moonRelief;
   vec3 night = mix(nightBase, moonlitDetail, detailed) + city;
 
   float dayMix = smoothstep(-0.07, 0.10, NdL);
