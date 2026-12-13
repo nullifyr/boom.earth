@@ -1,0 +1,82 @@
+/*
+ * Responsive instrument Sheet: right-docked 420px flat-ink panel on desktop,
+ * collapsible bottom sheet on stacked/mobile viewports.
+ * Adapted from watched.earth (https://github.com/dev-Armaan/satellites),
+ * Copyright (c) 2026 Armaan Gupta, MIT License. See THIRD_PARTY_NOTICES.md.
+ */
+.sheet {
+  position: fixed;
+  top: calc(var(--bezel-inset) + env(safe-area-inset-top, 0px));
+  right: calc(var(--bezel-inset) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--bezel-inset) + env(safe-area-inset-bottom, 0px));
+  width: var(--panel-w);
+  max-width: calc(100vw - 2 * var(--bezel-inset));
+  z-index: var(--z-panel);
+  display: flex;
+  flex-direction: column;
+  background: var(--ink-1);
+  border-left: 1px solid var(--line-strong);
+  overflow: hidden;
+  animation: sheet-in var(--d-md) var(--ease-out) both;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+
+.handle {
+  display: none;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bone-4) transparent;
+}
+
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  .sheet {
+    top: auto;
+    left: calc(var(--bezel-inset) + env(safe-area-inset-left, 0px));
+    right: calc(var(--bezel-inset) + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--bezel-inset) + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: none;
+    height: 54vh;
+    border-left: 0;
+    border-top: 1px solid var(--line-strong);
+    transition: height var(--d-sm) var(--ease-out);
+  }
+  .sheet[data-expanded='true'] {
+    height: 82vh;
+  }
+  .sheet[data-collapsed='true'] {
+    height: 118px;
+  }
+  .handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 28px;
+    flex: none;
+    border-bottom: 1px solid var(--line);
+    background: var(--ink-1);
+    color: var(--bone-3);
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+  }
+  .handleBar {
+    width: 34px;
+    height: 1px;
+    background: var(--bone-3-mark);
+  }
+}

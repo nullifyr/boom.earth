@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-boot>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07080A" />
+    <title>boom. · Infrasound &amp; seismic sonic boom observatory</title>
+    <meta
+      name="description"
+      content="Real-time infrasound and seismic sonic boom detector. Track supersonic Mach shock cones, acoustic boom carpets, and N-wave signatures across regional sensor arrays."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://gibs.earthdata.nasa.gov" crossorigin />
+    <link rel="preload" href="/textures/earth-day-1k.webp" as="image" type="image/webp" />
+    <link rel="preload" href="/textures/earth-night-1k.webp" as="image" type="image/webp" />
+    <link rel="preload" href="/textures/earth-clouds-1k.webp" as="image" type="image/webp" />
+    <link rel="preload" href="/textures/earth-data-1k.webp" as="image" type="image/webp" />
+    <style>
+      #boot-static {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        pointer-events: none;
+        display: grid;
+        place-items: center;
+      }
+      #boot-static .bs-ink {
+        position: absolute;
+        inset: 0;
+        background: #07080a;
+      }
+      #boot-static .bs-glide {
+        margin-bottom: 4vh;
+        line-height: 0;
+      }
+      #boot-static .bs-mark {
+        position: relative;
+        line-height: 0;
+        transform-origin: 50% 50%;
+      }
+      #boot-static .bs-word {
+        display: block;
+        height: 44px;
+        width: auto;
+        aspect-ratio: 197.79 / 71.90;
+        overflow: visible;
+      }
+      /* Square signal full stop positioned on exact wordmark dot rect (viewBox 0.48 12.96 197.79 71.90). */
+      #boot-static .bs-dot {
+        position: absolute;
+        left: 97.1687%;
+        top: 91.0102%;
+        width: 5.6625%;
+        aspect-ratio: 1;
+        translate: -50% -50%;
+        background: #ff6a1a;
+        animation: bs-breathe 1600ms cubic-bezier(0.6, 0, 0.2, 1) infinite;
+      }
+      @keyframes bs-breathe {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.28;
+        }
+      }
+      #boot-static .bs-note {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: calc(50% - 2vh + 52px);
+        margin: 0;
+        text-align: center;
+        color: rgb(236 232 224 / 0.52);
+        font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace);
+        font-stretch: 87.5%;
+        font-size: 10.5px;
+        line-height: 1.4;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        opacity: 0;
+        animation: bs-note 480ms cubic-bezier(0.2, 0, 0, 1) 5.5s forwards;
+      }
+      @keyframes bs-note {
+        to {
+          opacity: 1;
+        }
+      }
+      html[data-boot] [data-hud-wordmark] {
+        visibility: hidden;
+      }
+      @media (max-width: 760px) {
+        #boot-static .bs-word {
+          height: 34px;
+        }
+        #boot-static .bs-note {
+          top: calc(50% - 2vh + 44px);
+          font-size: 11px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-static .bs-dot {
+          animation: none;
+        }
+      }
+    </style>
+    <noscript>
+      <style>
+        #boot-static {
+          display: none;
+        }
+        html[data-boot] [data-hud-wordmark] {
+          visibility: visible;
+        }
+      </style>
+    </noscript>
+  </head>
+  <body>
+    <div id="boot-static" role="status" aria-label="Loading boom observatory">
+      <div class="bs-ink"><p class="bs-note">Initializing globe &amp; sensor archive</p></div>
+      <div class="bs-glide">
+        <div class="bs-mark">
+          <svg class="bs-word" viewBox="0.48 12.96 197.79 71.90" aria-hidden="true" focusable="false">
+            <path
+              d="M19.78 84.86Q15.84 84.86 12.19 82.37Q10.08 80.93 8.35 83.14Q7.39 84.19 6.91 84.53Q6.43 84.86 5.95 84.86Q4.9 84.86 5.18 83.52Q5.57 81.31 5.76 77.86Q5.95 74.4 5.95 68.64L5.95 22.56Q5.95 20.83 5.42 20.21Q4.9 19.58 3.55 19.39L1.54 19.1Q0.48 18.91 0.48 17.95Q0.48 16.99 1.54 16.8Q4.22 16.22 6.05 15.46Q7.87 14.69 9.12 13.92Q10.66 12.96 11.42 12.96Q12.48 12.96 12.48 14.5L12.48 38.21Q12.48 38.98 13.1 39.22Q13.73 39.46 14.5 38.69Q18.62 34.46 23.52 34.46Q27.94 34.46 31.34 37.39Q34.75 40.32 36.72 45.5Q38.69 50.69 38.69 57.7Q38.69 65.66 36.19 71.81Q33.7 77.95 29.42 81.41Q25.15 84.86 19.78 84.86ZM19.58 82.46Q24.96 82.46 28.27 76.13Q31.58 69.79 31.58 59.04Q31.58 49.15 28.7 43.97Q25.82 38.78 20.54 38.78Q17.28 38.78 14.88 41.47Q12.48 44.16 12.48 48.96L12.48 73.15Q12.48 77.47 14.45 79.97Q16.42 82.46 19.58 82.46ZM60.58 84.86Q55.68 84.86 51.79 81.55Q47.9 78.24 45.6 72.48Q43.3 66.72 43.3 59.62Q43.3 52.51 45.6 46.85Q47.9 41.18 51.84 37.82Q55.78 34.46 60.58 34.46Q65.47 34.46 69.36 37.82Q73.25 41.18 75.55 46.85Q77.86 52.51 77.86 59.62Q77.86 66.72 75.6 72.48Q73.34 78.24 69.41 81.55Q65.47 84.86 60.58 84.86ZM60.58 82.46Q70.56 82.46 70.56 59.62Q70.56 36.86 60.58 36.86Q50.59 36.86 50.59 59.62Q50.59 82.46 60.58 82.46ZM98.3 84.86Q93.41 84.86 89.52 81.55Q85.63 78.24 83.33 72.48Q81.02 66.72 81.02 59.62Q81.02 52.51 83.33 46.85Q85.63 41.18 89.57 37.82Q93.5 34.46 98.3 34.46Q103.2 34.46 107.09 37.82Q110.98 41.18 113.28 46.85Q115.58 52.51 115.58 59.62Q115.58 66.72 113.33 72.48Q111.07 78.24 107.14 81.55Q103.2 84.86 98.3 84.86ZM98.3 82.46Q108.29 82.46 108.29 59.62Q108.29 36.86 98.3 36.86Q88.32 36.86 88.32 59.62Q88.32 82.46 98.3 82.46ZM119.42 84Q117.98 84 117.98 82.94Q117.98 82.08 119.23 81.79L120.38 81.6Q122.4 81.22 123.02 80.4Q123.65 79.58 123.65 77.57L123.65 45.31Q123.65 43.58 123.12 42.96Q122.59 42.34 121.25 42.14L119.23 41.86Q117.98 41.76 117.98 40.8Q117.98 40.03 119.52 39.74Q122.5 39.26 124.08 38.21Q125.66 37.15 127.39 35.62Q128.26 34.75 128.83 34.75Q129.7 34.75 129.7 35.9L129.7 40.22Q129.7 40.9 130.27 41.23Q130.85 41.57 131.52 40.9Q135.46 37.15 138.38 35.81Q141.31 34.46 144.29 34.46Q147.07 34.46 149.23 35.95Q151.39 37.44 152.45 40.42Q152.74 41.18 153.46 41.33Q154.18 41.47 154.85 40.8Q158.78 37.15 161.66 35.81Q164.54 34.46 167.52 34.46Q171.55 34.46 174.1 37.49Q176.64 40.51 176.64 46.37L176.64 77.57Q176.64 79.58 177.26 80.4Q177.89 81.22 179.9 81.5L182.02 81.79Q183.07 81.98 183.07 82.94Q183.07 84 181.92 84L165.5 84Q164.16 84 164.16 82.94Q164.16 81.98 165.22 81.79L166.56 81.6Q168.77 81.31 169.44 80.45Q170.11 79.58 170.11 77.57L170.11 47.42Q170.11 42.72 168.43 40.8Q166.75 38.88 163.87 38.88Q160.99 38.88 158.64 40.66Q156.29 42.43 154.85 45.36Q153.41 48.29 153.41 51.84L153.41 77.57Q153.41 79.58 154.08 80.4Q154.75 81.22 156.86 81.5L158.98 81.79Q160.03 81.98 160.03 82.94Q160.03 84 158.88 84L142.56 84Q141.22 84 141.22 82.94Q141.22 81.98 142.27 81.79L143.62 81.6Q145.63 81.31 146.26 80.45Q146.88 79.58 146.88 77.57L146.88 47.42Q146.88 42.72 145.2 40.8Q143.52 38.88 140.64 38.88Q137.76 38.88 135.41 40.66Q133.06 42.43 131.62 45.36Q130.18 48.29 130.18 51.84L130.18 77.57Q130.18 79.58 130.8 80.45Q131.42 81.31 133.44 81.5L136.03 81.79Q137.09 81.98 137.09 82.85Q137.09 84 135.65 84L119.42 84Z"
+              fill="#ece8e0"
+            />
+          </svg>
+          <span class="bs-dot" aria-hidden="true"></span>
+        </div>
+      </div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

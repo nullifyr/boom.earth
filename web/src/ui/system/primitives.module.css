@@ -1,0 +1,198 @@
+/*
+ * Instrument primitives CSS (flat ink, 1px hairlines, 0px radius, zero shadows).
+ * Adapted from watched.earth (https://github.com/dev-Armaan/satellites),
+ * Copyright (c) 2026 Armaan Gupta, MIT License. See THIRD_PARTY_NOTICES.md.
+ */
+.label {
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--bone-3);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.readout {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.readoutValue {
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-weight: 350;
+  font-size: var(--fs-readout);
+  font-variant-numeric: tabular-nums;
+  color: var(--bone);
+  white-space: nowrap;
+}
+
+.readoutSub {
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--bone-3);
+  white-space: nowrap;
+}
+
+.readoutUnit {
+  margin-left: 0.35em;
+  font-size: 0.84em;
+  color: var(--bone-3);
+  text-transform: none;
+}
+
+.readoutLg .readoutValue {
+  font-size: var(--fs-readout-l);
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--bone-3);
+}
+
+.rule::before {
+  content: '';
+  width: 12px;
+  height: 1px;
+  background: var(--line-strong);
+  flex: none;
+}
+
+.rule::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+
+.ruleIndex {
+  color: var(--bone-2);
+}
+
+.btn {
+  --h: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--h);
+  padding: 0 14px;
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: 11px;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  border: 1px solid var(--line-strong);
+  color: var(--bone);
+  background: transparent;
+  transition:
+    background-color var(--d-hover) var(--ease-out),
+    border-color var(--d-hover) var(--ease-out),
+    color var(--d-hover) var(--ease-out);
+  user-select: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) {
+    border-color: var(--bone-3);
+    background: var(--ink-2);
+  }
+  .btnPrimary:hover:not(:disabled) {
+    background: var(--signal-hover);
+    border-color: var(--signal-hover);
+  }
+  .btnGhost:hover:not(:disabled) {
+    background: transparent;
+    border-color: transparent;
+    color: var(--signal);
+  }
+}
+
+.btn:active:not(:disabled) {
+  border-color: var(--bone-3);
+  background: var(--ink-3);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btnPrimary {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--ink-0);
+}
+
+.btnGhost {
+  border-color: transparent;
+  padding: 0 6px;
+}
+
+.btnSm {
+  --h: 30px;
+  padding: 0 10px;
+  font-size: 10px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: var(--fs-micro);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--bone-2);
+  white-space: nowrap;
+}
+
+.tagSignal {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+
+.tagIce {
+  border-color: var(--ice);
+  color: var(--ice);
+}
+
+.tagWarn {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.live {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: var(--signal);
+  animation: blink 1s steps(1, end) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live {
+    animation: none;
+  }
+}

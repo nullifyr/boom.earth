@@ -1,0 +1,159 @@
+/**
+ * About / Methodology / Licensing overlay (`data-overlay="about"` pauses globe frameloop).
+ */
+import { useEffect } from 'react'
+import { useApp } from '@/state/store'
+import { Button, Glyph, Rule, VERDICT_META, Wordmark } from '@/ui/system'
+import s from './AboutOverlay.module.css'
+
+export function AboutOverlay() {
+  const open = useApp((st) => st.aboutOpen)
+  const setAboutOpen = useApp((st) => st.setAboutOpen)
+
+  useEffect(() => {
+    if (!open) return
+    document.documentElement.dataset.overlay = 'about'
+    return () => {
+      if (document.documentElement.dataset.overlay === 'about') {
+        delete document.documentElement.dataset.overlay
+      }
+    }
+  }, [open])
+
+  if (!open) return null
+
+  return (
+    <div className={s.backdrop} role="dialog" aria-modal="true" aria-label="How boom works">
+      <div className={s.inner}>
+        <div className={s.topBar}>
+          <Wordmark size={26} />
+          <Button size="sm" onClick={() => setAboutOpen(false)}>
+            <Glyph name="close" size={12} /> CLOSE [ESC]
+          </Button>
+        </div>
+
+        <h1 className={s.hero}>
+          How we hear the <em className={s.accent}>shockwave</em>.
+        </h1>
+
+        <section className={s.section}>
+          <Rule index="00">THE SHORT VERSION</Rule>
+          <p className={s.p}>
+            A supersonic object can send a pressure wave across the ground. We compare the timing of signals
+            recorded by regional barometers and seismometers. A good fit can explain a sound without identifying its source.
+          </p>
+        </section>
+
+        <section className={s.section}>
+          <Rule index="01">METHOD</Rule>
+          <p className={s.p}>
+            We compare a moving shock wave, a localized sound and seismic motion. The browser reconstructs the
+            estimated wavefront using temperature and wind layers from NOAA GFS. The map uses a reference height
+            of 800 metres. Your terrain and local weather can shift the arrival. Selected recordings are filtered,
+            50 seconds long and played at 12 times their recorded speed. Playback of ground motion is a sonification.
+          </p>
+          <p className={s.p}>
+            The browser checks known places and coordinates locally. An unmatched search goes to Photon on submission.
+            Browser location is opt-in. NASA GIBS can receive a regional map request rounded to a quarter degree.
+            Share links identify an event revision and omit your search.
+          </p>
+        </section>
+
+        <section className={s.section}>
+          <Rule index="02">WHAT THE LABELS MEAN</Rule>
+          <div className={s.verdictGrid}>
+            {Object.values(VERDICT_META).map((m) => (
+              <div key={m.verdict} className={s.verdictCard}>
+                <div className={s.verdictHead}>
+                  <Glyph name={m.glyph} size={13} color={m.colorVar} />
+                  <span>{m.title}</span>
+                </div>
+                <p className={s.verdictDesc}>{m.description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className={s.section}>
+          <Rule index="03">COVERAGE &amp; LIMITS</Rule>
+          <p className={s.p}>
+            Absence of a detection does not guarantee silence. Station outages, high surface winds, temperature
+            inversions, and grazing stratospheric ray paths can hide real booms or shift their lateral cutoff. We plot
+            quiet stations inside every predicted boom carpet explicitly as negative evidence (○) and show 68% / 95%
+            uncertainty fans as dashed hairlines.
+          </p>
+        </section>
+
+        <section className={s.section}>
+          <Rule index="04">CREDITS &amp; LICENSES</Rule>
+          <ul className={s.credits}>
+            <li>
+              <strong>3D Globe Engine &amp; Design System:</strong> Adapted from{' '}
+              <a href="https://github.com/dev-Armaan/satellites" target="_blank" rel="noreferrer">
+                dev-Armaan/satellites
+              </a>{' '}
+              (Copyright © 2026 Armaan Gupta, MIT License). See <code>THIRD_PARTY_NOTICES.md</code> for the full license
+              notice.
+            </li>
+            <li>
+              <strong>Earth Textures:</strong> Earth day, night, cloud, and elevation/ocean maps ©{' '}
+              <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">
+                Solar System Scope
+              </a>
+              , licensed{' '}
+              <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+                CC BY 4.0
+              </a>
+              ; resized, re-encoded to progressive WebP, and channel-repacked for this project.
+            </li>
+            <li>
+              <strong>Regional Context Imagery:</strong> 500 m Blue Marble Next Generation regional patches via NASA
+              EOSDIS{' '}
+              <a href="https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" target="_blank" rel="noreferrer">
+                Global Imagery Browse Services (GIBS)
+              </a>
+              , public domain.
+            </li>
+            <li>
+              <strong>Typography:</strong> Instrument Sans Variable, Instrument Serif, and Martian Mono Variable —
+              self-hosted under the SIL Open Font License 1.1 via <code>@fontsource</code>.
+            </li>
+            <li>
+              <strong>Starfield:</strong> Hipparcos bright star catalog (V ≤ 5.2) via <code>d3-celestial</code>{' '}
+              (Copyright © 2015 Olaf Frohn, BSD-3-Clause).
+            </li>
+            <li>
+              <strong>Geophysical Arrays:</strong> Public infrasound and seismic observations courtesy of EarthScope
+              Consortium (IRIS FDSNWS), Raspberry Shake community operators and the Southern California Earthquake Data Center
+              (<a href="https://doi.org/10.7909/C3WD3xH1">SCEDC</a> / <a href="https://doi.org/10.7914/SN/CI">SCSN</a>).
+              Network citations{' '}
+              {['AE','AM','BC','CI','IU','NP','RE','SC','US'].map(n => <a key={n} href={'https://www.fdsn.org/networks/detail/'+n+'/'}>{n} </a>)}
+            </li>
+          </ul>
+        </section>
+
+        <section className={s.section}>
+          <Rule index="05">KEYBOARD</Rule>
+          <div className={s.keys}>
+            <div className={s.keyRow}>
+              <span className={s.kbd}>/</span>
+              <span>Focus search</span>
+            </div>
+            <div className={s.keyRow}>
+              <span className={s.kbd}>SPACE</span>
+              <span>Play / pause replay</span>
+            </div>
+            <div className={s.keyRow}>
+              <span className={s.kbd}>← / →</span>
+              <span>Previous / next event</span>
+            </div>
+            <div className={s.keyRow}>
+              <span className={s.kbd}>ESC</span>
+              <span>Back / close overlay</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}

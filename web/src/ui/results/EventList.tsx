@@ -1,0 +1,195 @@
+import { search } from '@/data/feed'
+import { ProgressPanel } from './Progress'
+import { arrivalLabel } from '@/data/local'
+import { DataCredit } from '@/ui/system/DataCredit'
+/**
+ * Place/Region event catalog list inside the right-docked Sheet.
+ */
+import { useMemo } from 'react'
+import { PRESET_PLACES } from '@/data/places'
+import { compassLabel, haversineKm } from '@/lib/geo'
+import { fmtLocalClock, fmtLocalDayShort, fmtUtcTime } from '@/lib/time'
+import { filterCatalogEvents, useApp, type VerdictFilter } from '@/state/store'
+import { Button, cx, Glyph, Readout, Rule, Tag, VERDICT_META } from '@/ui/system'
+import s from './EventList.module.css'
+
+const FILTERS: Array<{ id: VerdictFilter; label: string }> = [
+  { id: 'all', label: 'ALL' },
+  { id: 'booms', label: 'BOOMS' },
+  { id: 'quakes', label: 'QUAKES' },
+  { id: 'other', label: 'OTHER' },
+]
+
+export function EventList() {
+  const catalog = useApp((st) => st.catalog)
+  const selectedPlace = useApp((st) => st.selectedPlace)
+  const verdictFilter = useApp((st) => st.verdictFilter)
+  const searchText = useApp((st) => st.searchText)
+  const setVerdictFilter = useApp((st) => st.setVerdictFilter)
+  const openEvent = useApp((st) => st.openEvent)
+  const backToLanding = useApp((st) => st.backToLanding)
+
+  const placeEvents = useMemo(
+    () => (catalog ? filterCatalogEvents(catalog.events, selectedPlace, 'all', searchText) : []),
+    [catalog, selectedPlace, searchText],
+  )
+
+  const filtered = useMemo(() => {
+    const base = catalog ? filterCatalogEvents(catalog.events, selectedPlace, verdictFilter, searchText) : []
+    return base
+  }, [catalog, selectedPlace, verdictFilter, searchText])
+
+  const counts = useMemo(() => {
+    let sonic = 0
+    let likely = 0
+    let quake = 0
+    let other = 0
+    for (const e of placeEvents) {
+      if (e.verdict === 'sonic_boom') sonic++
+      else if (e.verdict === 'likely_boom') likely++
+      else if (e.verdict === 'earthquake') quake++
+      else other++
+    }
+    return { sonic, likely, quake, other, totalBooms: sonic + likely }
+  }, [placeEvents])
+
+  const daysLabel = catalog ? `${catalog.total_days} days` : '7 days'
+
+  return (
+    <div className={s.panel}>
+      <div className={s.topBar}>
+        <Button variant="ghost" size="sm" onClick={backToLanding}>
+          <Glyph name="arrow-left" size={12} /> OVERVIEW
+        </Button>
+        <span className={s.windowLine}>
+          {catalog ? `${catalog.window_start_day} → ${catalog.window_end_day}` : '—'}
+        </span>
+      </div>
+
+      <div className={s.placeChips} role="group" aria-label="Filter by place">
+        {PRESET_PLACES.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className={cx(s.placeChip, selectedPlace.id === p.id && s.placeChipActive)}
+            onClick={() => void search({...p,when:selectedPlace.when})}
+          >
+            {p.name}
+          </button>
+        ))}
+      </div>
+
+      <ProgressPanel events={placeEvents} />
+      <Rule index="01">IN THIS ARCHIVE</Rule>
+
+      <h2 className={s.headline}>
+        {catalog ? <>
+          {counts.totalBooms} boom {counts.totalBooms === 1 ? 'candidate' : 'candidates'}{' '}
+          {selectedPlace.id === 'all' ? 'across the array' : 'near ' + selectedPlace.name}{' '}
+          in <em className={s.accent}>{daysLabel}</em> of observations.
+        </> : 'Observations unavailable.'}
+      </h2>
+
+      <div className={s.grid2}>
+        <div className={s.cell}>
+          <Readout
+            label="SONIC BOOMS"
+            value={counts.sonic}
+            size="lg"
+            valueClassName={counts.sonic > 0 ? 't-signal' : undefined}
+          />
+        </div>
+        <div className={s.cell}>
+          <Readout label="LIKELY BOOMS" value={counts.likely} size="lg" />
+        </div>
+        <div className={s.cell}>
+          <Readout
+            label="SEISMIC"
+            value={counts.quake}
+            size="lg"
+            valueClassName={counts.quake > 0 ? 't-ice' : undefined}
+          />
+        </div>
+        <div className={s.cell}>
+          <Readout label="OTHER LOUD" value={counts.other} size="lg" />
+        </div>
+      </div>
+
+          <DataCredit />
+      <Rule index="02">EVENTS ({filtered.length})</Rule>
+
+      <div className={s.filters} role="tablist" aria-label="Filter by verdict">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            role="tab"
+            aria-selected={verdictFilter === f.id}
+            className={cx(s.filterBtn, verdictFilter === f.id && s.filterActive)}
+            onClick={() => setVerdictFilter(f.id)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
+        <p className={s.empty}>
+          No listed results in this filter. Try &ldquo;All Events&rdquo; or switch verdict lane.
+        </p>
+      ) : (
+        <div className={s.list}>
+          {filtered.map((ev) => {
+            const meta = VERDICT_META[ev.verdict]
+            const isBoom = ev.verdict === 'sonic_boom' || ev.verdict === 'likely_boom'
+            const distKm = Math.round(
+              haversineKm(
+                { lat: selectedPlace.lat, lon: selectedPlace.lon },
+                { lat: ev.anchor_lat, lon: ev.anchor_lon },
+              ),
+            )
+            const tz = selectedPlace.tz
+            const aria = `${meta.title}, ${fmtLocalDayShort(ev.t_utc, tz)} ${fmtLocalClock(ev.t_utc, tz, false)}, ${ev.n_picks} stations${isBoom ? `, Mach ${ev.mach.toFixed(2)}` : ''}`
+
+            return (
+              <button
+                key={ev.id}
+                type="button"
+                className={s.row}
+                aria-label={aria}
+                onClick={() => void openEvent(ev.id)}
+              >
+                <div className={s.rowMain}>
+                  <div className={s.rowTop}>
+                    <Glyph name={meta.glyph} size={13} color={meta.colorVar} />
+                    <span className={s.rowVerdict}>{meta.title}</span>
+                    {ev.corroboration_status === 'corroborated' ? <Tag tone="default">ADS-B</Tag> : null}
+                  </div>
+                  {selectedPlace.id !== 'all' && <div className={s.rowTime}>{arrivalLabel(ev,selectedPlace)}</div>}
+                  <div className={s.rowTime}>
+                    {fmtLocalDayShort(ev.t_utc, tz)} · {fmtLocalClock(ev.t_utc, tz, true)}{' '}
+                    <span className="t-faint">({fmtUtcTime(Date.parse(ev.t_utc))} UTC)</span>
+                  </div>
+                  <div className={s.rowSpecs}>
+                    {isBoom ? (
+                      <>
+                        MACH {ev.mach.toFixed(2)} · HDG {Math.round(ev.heading_deg)}
+                        <span data-unit>°</span> {compassLabel(ev.heading_deg)} · {distKm}{' '}
+                        <span data-unit>km</span> · {ev.n_picks} PICKS
+                      </>
+                    ) : (
+                      <>
+                        {ev.classification} · {distKm} <span data-unit>km</span> · {ev.n_picks} PICKS
+                      </>
+                    )}
+                  </div>
+                </div>
+                <Glyph name="arrow-right" size={14} className={s.rowArrow} />
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

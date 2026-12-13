@@ -1,0 +1,10 @@
+.panel { color: var(--bone); margin: 16px 0; padding: 16px 0; border-block: 1px solid var(--line-strong); }
+.label { color: var(--ice); font: 12px/1.5 var(--font-mono); overflow-wrap: anywhere; }
+.panel h2 { font: 36px/1.08 var(--font-serif); margin: 15px 0 8px; }
+.panel p { font-size: 15px; line-height: 1.45; color: var(--bone-2); }
+.next, .row { display:flex; justify-content: space-between; gap: 8px; align-items:center; padding: 11px 0; border-bottom:1px solid var(--line); }
+.next time { color: var(--signal); font: 24px var(--font-mono); }
+.row, .panel details { font-size: 14px; }
+.row span:last-child { text-align: right; font: 12px var(--font-mono); color:var(--bone-2); }
+.panel summary { margin: 14px 0; cursor:pointer; }
+.inspect { color:var(--signal); padding:10px 0; text-decoration:underline; }

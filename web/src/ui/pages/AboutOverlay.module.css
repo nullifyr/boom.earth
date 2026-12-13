@@ -1,0 +1,142 @@
+/*
+ * Full-viewport flat-ink About / Methodology overlay (DESIGN.md).
+ */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  background: var(--ink-0);
+  overflow-y: auto;
+  animation: fade-in var(--d-sm) var(--ease-out) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.inner {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: calc(var(--bezel-inset) + 28px) 24px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.hero {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-stretch: var(--stretch-display);
+  font-weight: var(--w-display);
+  font-size: var(--fs-h1);
+  letter-spacing: var(--track-display);
+  line-height: 0.96;
+  color: var(--bone);
+}
+
+.accent {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-stretch: 100%;
+  color: var(--signal);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.p {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.62;
+  color: var(--bone-2);
+}
+
+.verdictGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+.verdictCard {
+  padding: 14px;
+  background: var(--ink-1);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.verdictHead {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--bone);
+}
+
+.verdictDesc {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--bone-2);
+}
+
+.credits {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--fs-small);
+  line-height: 1.55;
+  color: var(--bone-2);
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.keyRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--bone-2);
+}
+
+.kbd {
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  color: var(--bone);
+  font-size: var(--fs-micro);
+}
+
+@media (max-width: 640px) {
+  .verdictGrid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,90 @@
+/*
+ * Instrument HUD chrome: TL wordmark & links, TR live UTC clock + scene clock,
+ * BL catalog & sensor status, BR sub-solar point + camera altitude.
+ * Zero !important overrides, zero translucent scrim boxes.
+ * Adapted from watched.earth (https://github.com/dev-Armaan/satellites),
+ * Copyright (c) 2026 Armaan Gupta, MIT License. See THIRD_PARTY_NOTICES.md.
+ */
+.tlRow {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.brandBtn {
+  display: inline-flex;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.links {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--bone-3);
+}
+
+.linkBtn {
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--bone-2);
+  transition: color var(--d-hover) var(--ease-out);
+}
+
+.linkBtn:hover {
+  color: var(--bone);
+}
+
+.sep {
+  color: var(--bone-4);
+}
+
+.clockRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--bone);
+}
+
+.sceneRow {
+  color: var(--bone-2);
+  font-size: var(--fs-meta);
+}
+
+.dim {
+  color: var(--bone-3);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+/* Shift right corners cleanly left of the docked Sheet on wide viewports via CornerReadout CSS vars */
+.panelOpen {
+  --corner-right: calc(var(--bezel-inset) + var(--panel-w) + 20px + env(safe-area-inset-right, 0px));
+}
+
+/* Keep BR sub-solar + altitude readout above the desktop Timeline strip in explore & event views */
+.aboveTimeline {
+  --corner-bottom: calc(var(--bezel-inset) + var(--timeline-h, 136px) + 12px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 960px) {
+  .deskOnly {
+    display: none;
+  }
+}
+
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  .panelOpen {
+    --corner-right: calc(var(--bezel-inset) + var(--margin) + env(safe-area-inset-right, 0px));
+  }
+  .blCorner,
+  .brCorner {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}

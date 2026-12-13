@@ -1,0 +1,61 @@
+/*
+ * Fixed corner readouts aligned inside the bezel.
+ * Adapted from watched.earth (https://github.com/dev-Armaan/satellites),
+ * Copyright (c) 2026 Armaan Gupta, MIT License. See THIRD_PARTY_NOTICES.md.
+ */
+.corner {
+  position: fixed;
+  z-index: calc(var(--z-hud) + 1);
+  display: grid;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-weight: 400;
+  font-size: var(--fs-label);
+  line-height: 1.4;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--bone-2);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.corner :is(a, button) {
+  pointer-events: auto;
+}
+
+.tl,
+.tr {
+  top: calc(var(--bezel-inset) + 14px + env(safe-area-inset-top, 0px));
+}
+
+.bl,
+.br {
+  bottom: var(--corner-bottom, calc(var(--bezel-inset) + 14px + env(safe-area-inset-bottom, 0px)));
+}
+
+.tl,
+.bl {
+  left: calc(var(--bezel-inset) + var(--margin) + env(safe-area-inset-left, 0px));
+  justify-items: start;
+  text-align: left;
+}
+
+.tr,
+.br {
+  right: var(--corner-right, calc(var(--bezel-inset) + var(--margin) + env(safe-area-inset-right, 0px)));
+  justify-items: end;
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  .tl,
+  .tr {
+    top: calc(var(--bezel-inset) + 10px + env(safe-area-inset-top, 0px));
+  }
+  .bl,
+  .br {
+    bottom: calc(var(--bezel-inset) + 10px + env(safe-area-inset-bottom, 0px));
+  }
+}

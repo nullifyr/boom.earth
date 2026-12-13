@@ -1,0 +1,158 @@
+/*
+ * Reduced-time N-wave waterfall: crisp semantic DOM station/amplitude columns beside a cached
+ * two-layer waveform canvas where the live playhead is the sole --signal stroke.
+ */
+.wrap {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-strong);
+  background: var(--ink-0);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--ink-1);
+}
+
+.headerTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--bone);
+}
+
+.subtitle {
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: var(--fs-micro);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bone-3);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 76px minmax(110px, 1fr) 74px;
+  align-items: start;
+}
+
+.leftCol,
+.rightCol {
+  display: flex;
+  flex-direction: column;
+}
+
+.metaRow,
+.ampRow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0 7px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  transition: background-color var(--d-hover) var(--ease-out);
+}
+
+.metaRow {
+  justify-content: space-between;
+  gap: 4px;
+  border-right: 1px solid var(--line);
+}
+
+.ampRow {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  border-left: 1px solid var(--line);
+}
+
+.metaRow:hover,
+.ampRow:hover {
+  background: var(--ink-2);
+}
+
+.metaSelected {
+  background: var(--ink-1);
+}
+
+.site {
+  font-size: var(--fs-meta);
+  color: var(--bone);
+}
+
+.phase {
+  font-size: var(--fs-micro);
+  letter-spacing: 0.04em;
+  color: var(--bone-3);
+}
+
+.phaseIce {
+  color: var(--ice);
+}
+
+.ampVal {
+  font-size: var(--fs-meta);
+  color: var(--bone);
+  white-space: nowrap;
+}
+
+.residVal {
+  font-size: var(--fs-micro);
+  color: var(--bone-3);
+  white-space: nowrap;
+}
+
+.plotWrap {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: var(--fs-micro);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bone-3);
+}
+
+.empty {
+  padding: 20px 12px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--bone-3);
+}

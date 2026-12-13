@@ -1,0 +1,255 @@
+/*
+ * Editorial Landing overlay on the left columns of the instrument bezel.
+ * Signal discipline: `--signal` appears ONLY on the italic `you` accent and real boom glyph.
+ * Adapted from watched.earth (https://github.com/dev-Armaan/satellites),
+ * Copyright (c) 2026 Armaan Gupta, MIT License. See THIRD_PARTY_NOTICES.md.
+ */
+.landing {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-panel);
+  pointer-events: none;
+}
+
+.column {
+  position: absolute;
+  left: calc(var(--bezel-inset) + var(--margin) + env(safe-area-inset-left, 0px));
+  top: calc(var(--bezel-inset) + 74px);
+  bottom: calc(var(--bezel-inset) + 74px);
+  width: min(520px, 46vw);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(16px, 2.8vh, 28px);
+  pointer-events: none;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(14px, 2.4vh, 24px);
+  pointer-events: none;
+}
+
+.content > * {
+  pointer-events: auto;
+}
+
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--bone-3);
+}
+
+.kickerRule {
+  width: 24px;
+  height: 1px;
+  background: var(--bone-4);
+}
+
+.headline {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  font-stretch: var(--stretch-display);
+  font-weight: var(--w-display);
+  font-size: var(--fs-display);
+  letter-spacing: var(--track-display);
+  line-height: 0.92;
+  color: var(--bone);
+}
+
+.accent {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-stretch: 100%;
+  color: var(--signal);
+}
+
+.sub {
+  margin: 0;
+  max-width: 44ch;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--bone-2);
+}
+
+/* Baseline-hairline search box (DESIGN.md §8) */
+.searchForm {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-strong);
+  transition: border-color var(--d-hover) var(--ease-out);
+}
+
+.searchForm:focus-within {
+  border-bottom-color: var(--bone);
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  color: var(--bone);
+}
+
+.searchInput::placeholder {
+  color: var(--bone-3);
+}
+
+.searchGo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--bone);
+  border: 1px solid var(--line-strong);
+  transition:
+    background-color var(--d-hover) var(--ease-out),
+    color var(--d-hover) var(--ease-out),
+    border-color var(--d-hover) var(--ease-out);
+}
+
+.searchGo:hover {
+  background: var(--bone);
+  border-color: var(--bone);
+  color: var(--ink-0);
+}
+
+.chipsWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 440px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--ink-1);
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--bone-2);
+  transition:
+    border-color var(--d-hover) var(--ease-out),
+    color var(--d-hover) var(--ease-out),
+    background-color var(--d-hover) var(--ease-out);
+}
+
+.chip:hover {
+  border-color: var(--bone);
+  color: var(--bone);
+  background: var(--ink-2);
+}
+
+.latestCallout {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--ink-1);
+  text-align: left;
+  transition:
+    border-color var(--d-hover) var(--ease-out),
+    background-color var(--d-hover) var(--ease-out);
+}
+
+.latestCallout:hover {
+  border-color: var(--bone);
+  background: var(--ink-2);
+}
+
+.latestMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.latestTop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--bone);
+}
+
+.latestSub {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--bone-2);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  .column {
+    left: var(--bezel-inset);
+    right: var(--bezel-inset);
+    top: auto;
+    bottom: var(--bezel-inset);
+    width: auto;
+    padding: 18px 16px;
+    background: var(--ink-1);
+    border-top: 1px solid var(--line-strong);
+    pointer-events: auto;
+  }
+  .sub {
+    font-size: var(--fs-small);
+  }
+}
+
+.column { pointer-events: auto; overflow-y: auto; scrollbar-width: thin; justify-content: safe center; }
+.content { gap: 13px; width: 100%; padding: 3px; }
+.headline { font-size: clamp(46px, 6.6vw, min(104px, 11vh)); }
+.when { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.when label { font: 11px var(--font-mono); color:var(--bone-2); }
+.when input { color:var(--bone); border:1px solid var(--line-strong); background:var(--ink-1); padding:7px; font:14px var(--font-sans); }
+.when button, .options button { padding:8px 3px; font-size:14px; color:var(--ice); text-decoration:underline; text-underline-offset:4px; }
+.note, .feedback { font-size:13px; line-height:1.45; max-width:440px; color:var(--bone-2); }
+.feedback { color:var(--warn); }
+.note a { text-decoration:underline; }
+.options { display:grid; gap:6px; }
+.options button { text-align:left; }
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  .column { max-height: 69dvh; padding: 14px; }
+  .content { gap: 10px; }
+  .headline { font-size: clamp(36px, 9.5vw, 52px); flex-direction:row; flex-wrap:wrap; gap: .16em; }
+  .when { gap: 5px 10px; }
+}

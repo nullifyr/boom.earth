@@ -1,0 +1,9 @@
+scratch/
+node_modules/
+dist/
+.env*
+.secrets
+.venv/
+__pycache__/
+*.tsbuildinfo
+.DS_Store

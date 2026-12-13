@@ -1,0 +1,181 @@
+/*
+ * Globe canvas container, WebGL2 fallback, and screen-space callout plates.
+ * Adapted from watched.earth (https://github.com/dev-Armaan/satellites),
+ * Copyright (c) 2026 Armaan Gupta, MIT License. See THIRD_PARTY_NOTICES.md.
+ */
+.root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ink-0);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: var(--z-scene);
+}
+
+.root canvas {
+  display: block;
+  outline: none;
+}
+
+/* ── WebGL2 fallback ─────────────────────────────── */
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ink-0);
+}
+
+.fallbackFigure {
+  width: min(52vh, 68vw);
+  aspect-ratio: 1;
+  color: var(--bone-4);
+}
+
+.fallbackNote {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bezel-inset) + 56px);
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ── Zero-re-render DOM overlay ─────────────────────────────── */
+.overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.anchor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform, opacity;
+  transition: opacity var(--d-sm) var(--ease-out);
+}
+
+/* ── Place reticle plate ─────────────────────────────── */
+.coord {
+  position: absolute;
+  left: 26px;
+  top: -14px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 7px;
+  background: var(--ink-1);
+  border: 1px solid var(--line-strong);
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.anchor[data-flip='1'] .coord {
+  left: auto;
+  right: 26px;
+}
+
+.coordTitle {
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
+  color: var(--bone);
+}
+
+.coordMeta {
+  font-size: var(--fs-meta);
+  letter-spacing: 0.05em;
+  color: var(--bone-3);
+}
+
+/* ── Aircraft & station callout boxes ─────────────────────────────── */
+.callout {
+  color: var(--bone-3);
+}
+
+.callout[data-tone='signal'] {
+  color: var(--signal);
+}
+
+.callout[data-tone='ice'] {
+  color: var(--ice);
+}
+
+.calloutLeader {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  transform-origin: 0 0;
+}
+
+.callout[data-flip='1'] .calloutLeader {
+  transform: scaleX(-1);
+}
+
+.callout[data-below='1'] .calloutLeader {
+  transform: scaleY(-1);
+}
+
+.callout[data-flip='1'][data-below='1'] .calloutLeader {
+  transform: scale(-1, -1);
+}
+
+.calloutBox {
+  position: absolute;
+  left: 44px;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  background: var(--ink-1);
+  border: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+
+.callout[data-flip='1'] .calloutBox {
+  left: auto;
+  right: 44px;
+}
+
+.callout[data-below='1'] .calloutBox {
+  bottom: auto;
+  top: 24px;
+}
+
+.calloutName {
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-weight: 400;
+  font-size: var(--fs-label);
+  letter-spacing: 0.05em;
+  color: var(--bone);
+  font-variant-numeric: tabular-nums;
+}
+
+.callout[data-tone='signal'] .calloutName {
+  color: var(--signal);
+}
+
+.callout[data-tone='ice'] .calloutName {
+  color: var(--ice);
+}
+
+.calloutMeta {
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-weight: 350;
+  font-size: var(--fs-meta);
+  letter-spacing: 0.06em;
+  color: var(--bone-2);
+  font-variant-numeric: tabular-nums;
+}
