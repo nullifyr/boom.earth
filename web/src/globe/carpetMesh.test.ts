@@ -4,6 +4,7 @@ import { EARTH_RADIUS_KM } from '@/lib/geo'
 import {
   buildCarpetMeshData,
   buildDeltaWingGeometry,
+  buildHypotheticalTrackPoints,
   buildSecondaryCarpetEdges,
   CARPET_LIFT,
   createAircraftScratch,
@@ -96,6 +97,17 @@ describe('Sonic boom hyperbolic carpet geometry & Mach cone extraction', () => {
     expect(Math.abs(pose!.forward.dot(pose!.up))).toBeLessThan(1e-5)
     expect(pose!.forward.length()).toBeCloseTo(1, 5)
     expect(pose!.up.length()).toBeCloseTo(1, 5)
+  })
+
+  it('keeps unresolved track geometry elevated and independent of carpet geometry', () => {
+    const points = buildHypotheticalTrackPoints([
+      { t_rel_s: -4, lat: 32, lon: -110, alt_km: 0 },
+      { t_rel_s: 8, lat: 33, lon: -109, alt_km: 12 },
+    ])
+
+    expect(points).toHaveLength(2)
+    expect(points[0].length()).toBeGreaterThan(1)
+    expect(points[1].length()).toBeGreaterThan(points[0].length())
   })
 
   it('builds valid faceted delta-wing geometry with finite normals and part tags', () => {

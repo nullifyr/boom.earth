@@ -140,3 +140,7 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 760px), (pointer: coarse) {
+  .shortcut { display: none; }
+}

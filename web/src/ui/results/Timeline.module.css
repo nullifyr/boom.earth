@@ -243,3 +243,16 @@
     display: none;
   }
 }
+
+.filtered {
+  border: 1px solid var(--line-strong);
+  padding: 2px 5px;
+  color: var(--bone);
+}
+@media (max-width: 1190px) {
+  .head:has(.filtered) .legend { display: none; }
+}
+@media (max-width: 950px) {
+  .head:has(.filtered) .headLeft span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .headLeft { min-width: 0; }
+}

@@ -167,7 +167,7 @@ function summary(e: EventRow, d: Day, w: Week, event_id: number): CatalogEventSu
   return {
     id:e.id, event_id, day:d.day, region:w.region, classification:e.classification, verdict, screeningReason,
     t_utc:e.t_utc,t0_mst:new Date(Date.parse(e.t_utc)-7*3600000).toISOString().replace('Z','-07:00'),
-    anchor_lat:lat,anchor_lon:lon,heading_deg:e.heading_deg,mach:e.mach,alt_km:e.alt_km,offset_km:e.offset_km,llr:e.llr,
+    anchor_lat:lat,anchor_lon:lon,heading_deg:e.heading_deg,mach:e.mach,mach_sigma:atFitLimit(e) ? null : e.mach_sigma,alt_km:e.alt_km,offset_km:e.offset_km,llr:e.llr,
     n_picks:e.picks.length,n_pres:e.picks.filter(p=>p[2]==='pressure').length,n_direct:e.picks.filter(p=>p[3]==='direct').length,
     carpet_bbox:[lat-1.6,lon-1.9,lat+1.6,lon+1.9], bundle_rel_path:e.id, model:e.model,
   }
@@ -184,7 +184,6 @@ export function adaptWeek(w: Week, digest = '') {
       const group=coverageByKey[month] ??= {schema_version:1,month,region,days:[]}
       group.days.push(d.coverage)
     }
-    const first = events.length
     for (const e of d.events) {
       const header=summary(e,d,w,events.length+1)
       events.push(header)
@@ -202,12 +201,17 @@ export function adaptWeek(w: Week, digest = '') {
         }
       })
     }
-    const headers = events.slice(first)
-    groupFits(d.events, headers)
-    const visible = headers.filter(e => !e.groupedUnder)
-    return {region,day:d.day,day_start_utc:d.start,day_end_utc:d.end,status:d.status,event_count:visible.length,
-      supersonic_count:visible.filter(isCandidate).length,station_reporting_count:d.reporting,bundle_rel_path:d.day}
+    return {region,day:d.day,day_start_utc:d.start,day_end_utc:d.end,status:d.status,event_count:0,
+      supersonic_count:0,station_reporting_count:d.reporting,bundle_rel_path:d.day}
   })
+  groupFits(w.days.flatMap(day => day.events), events)
+  const byDay = new Map(days.map(d => [d.day,d]))
+  for (const event of events) {
+    if (event.groupedUnder) continue
+    const day = byDay.get(event.day)!
+    day.event_count++
+    if (isCandidate(event)) day.supersonic_count++
+  }
   const stations: StationsDirectory = {schema_version:1,region,stations:w.sites.map(([site,kind,lat,lon,elev_m])=>{
     const [net,sta]=site.split('.')
     return {site,kind,lat,lon,elev_m,net,sta}

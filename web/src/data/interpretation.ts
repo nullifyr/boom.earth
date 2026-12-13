@@ -6,9 +6,11 @@ import type { EventRow } from './week'
 export const isCandidate = (e: Pick<CatalogEventSummary, 'verdict'>) =>
   e.verdict === 'sonic_boom' || e.verdict === 'likely_boom'
 
-// Bounds of the continuous inversion, distinct from the last starting grid point (Mach 2.50).
-export function atFitLimit(e: Pick<EventRow, 'mach' | 'alt_km' | 'offset_km'>) {
-  return e.mach <= 1.06 || e.mach >= 2.65 || e.alt_km <= 5 || e.alt_km >= 18 || Math.abs(e.offset_km) >= 300
+// A small buffer (1% of the search radius) also catches near-wall offsets with
+// unrealistically narrow covariance. A wider reported 95% interval takes precedence.
+export function atFitLimit(e: Pick<EventRow, 'mach' | 'alt_km' | 'offset_km' | 'offset_sigma_km'>) {
+  const margin = Math.max(3, 1.96 * (e.offset_sigma_km ?? 0))
+  return e.mach <= 1.06 || e.mach >= 2.65 || e.alt_km <= 5 || e.alt_km >= 18 || Math.abs(e.offset_km) + margin >= 300
 }
 
 export function uncertainty(value: number | null | undefined, decimals: number) {
@@ -27,10 +29,13 @@ export function machLabel(e: Pick<EventRow, 'mach' | 'mach_sigma'>) {
 
 export function screen(e: EventRow, region: string): string | undefined {
   if (!e.model) return
-  if (atFitLimit(e)) return 'The fit reached a solver limit. Its uncertainty cannot be read as a symmetric interval.'
+  const direct = e.picks.filter(p => p[3] === 'direct')
+  const noPressure = !direct.some(p => p[2] === 'pressure')
+  if (atFitLimit(e)) return 'The fit lies at or near a solver limit. Its uncertainty is unreliable.' +
+    (noPressure ? ' No direct pressure measurement supports it.' : '')
+  if (noPressure) return 'No direct pressure measurement supports this track. Seismic signals alone can resemble a moving source.'
   if (region !== 'na') return
   if (e.mach < 1.075 || e.mach > 2.6) return 'The speed falls outside the accepted interior of the model.'
-  const direct = e.picks.filter(p => p[3] === 'direct')
   const avDominated = direct.filter(p => p[1].startsWith('AV.')).length > direct.length / 2
   const pressure = direct.filter(p => p[2] === 'pressure' && !(avDominated && p[1].startsWith('AV.')))
   // A colocated array does not establish propagation across distinct sites.
@@ -46,31 +51,69 @@ export function screen(e: EventRow, region: string): string | undefined {
 interface Fit {
   row: EventRow
   header: CatalogEventSummary
-  sites: Set<string>
+  onsets: Map<string, { phase: string; ms: number }[]>
   time: number
 }
 
-function nearby(a: Fit, b: Fit) {
-  if (Math.abs(a.time - b.time) > 5000) return false
-  const angle = Math.abs(a.row.heading_deg - b.row.heading_deg) % 360
-  if (Math.min(angle, 360 - angle) > 20) return false
-  const anchor = ({ row }: Fit) => ({ lat: row.anchor[0], lon: row.anchor[1] })
-  if (haversineKm(anchor(a), anchor(b)) > 10) return false
-  let common = 0
-  for (const site of a.sites) if (b.sites.has(site) && ++common >= 2) return true
-  return false
+// Anchor times can shift between fits. Match absolute observed arrivals at
+// distinct sites, never relative delays or multiple channels at one sensor.
+function observedOnsets(row: EventRow, epoch: number): Fit['onsets'] {
+  const onsets: Fit['onsets'] = new Map()
+  for (const [,site,,phase,,,seconds] of row.picks) {
+    const times = onsets.get(site) ?? []
+    times.push({ phase, ms: epoch + seconds * 1000 })
+    onsets.set(site, times)
+  }
+  return onsets
 }
 
-/** Group close alternatives solely for presentation. Every pair must agree to avoid chaining passes. */
+const maxSeparationMs = 35_000
+
+// Every pair must agree geometrically. A near-coincident third solution can
+// join an existing group with timing support from one of its other members.
+function agreement(a: Fit, b: Fit) {
+  const dt = Math.abs(a.time - b.time)
+  if (dt > maxSeparationMs) return 'apart'
+  const angle = Math.abs(a.row.heading_deg - b.row.heading_deg) % 360
+  if (Math.min(angle, 360 - angle) > 20) return 'apart'
+  const anchor = ({ row }: Fit) => ({ lat: row.anchor[0], lon: row.anchor[1] })
+  const distance = haversineKm(anchor(a), anchor(b))
+  if (distance > 25) return 'apart'
+  let common = 0, aligned = 0, direct = false
+  for (const [site, times] of a.onsets) {
+    const other = b.onsets.get(site)
+    if (!other) continue
+    common++
+    let matched = false
+    for (const t of times) {
+      if (!other.some(u => u.phase === t.phase && Math.abs(t.ms - u.ms) <= 3000)) continue
+      matched = true
+      if (t.phase === 'direct') direct = true
+    }
+    if (matched) aligned++
+    if (aligned >= 2 && direct) return 'onsets'
+  }
+  if (common < 2 || distance > 10 || dt > 7000) return 'apart'
+  return dt <= 5000 ? 'tight' : 'adjacent'
+}
+
+function joins(fit: Fit, group: Fit[]) {
+  if (fit.time - group[0].time > maxSeparationMs) return false
+  const links = group.map(other => agreement(fit, other))
+  return !links.includes('apart') && (!links.includes('adjacent') || links.includes('onsets'))
+}
+
+/** Display grouping only. No transitive chaining, no edits to the immutable rows. */
 export function groupFits(rows: EventRow[], headers: CatalogEventSummary[]) {
   const fits: Fit[] = []
   for (const [i, row] of rows.entries()) if (row.model) {
-    fits.push({ row, header: headers[i], sites: new Set(row.picks.map(p => p[1])), time: Date.parse(row.t_utc) })
+    const time = Date.parse(row.t_utc)
+    fits.push({ row, header: headers[i], onsets: observedOnsets(row,time), time })
   }
   fits.sort((a, b) => a.time - b.time || a.row.id.localeCompare(b.row.id))
   const groups: Fit[][] = []
   for (const fit of fits) {
-    const group = groups.findLast(g => fit.time - g[0].time <= 5000 && g.every(other => nearby(fit, other)))
+    const group = groups.findLast(g => joins(fit, g))
     if (group) group.push(fit)
     else groups.push([fit])
   }
@@ -78,7 +121,7 @@ export function groupFits(rows: EventRow[], headers: CatalogEventSummary[]) {
     if (group.length < 2) continue
     group.sort((a, b) => Number(isCandidate(b.header)) - Number(isCandidate(a.header)) ||
       Number(b.header.verdict === 'sonic_boom') - Number(a.header.verdict === 'sonic_boom') ||
-      b.row.llr - a.row.llr || b.sites.size - a.sites.size || a.row.id.localeCompare(b.row.id))
+      b.row.llr - a.row.llr || b.onsets.size - a.onsets.size || a.row.id.localeCompare(b.row.id))
     const ids = group.map(fit => fit.row.id)
     for (const { header } of group) {
       header.relatedFits = ids

@@ -3,7 +3,8 @@ import { type EventRow, type Week, adaptWeek, geometry, parseWeek } from './week
 import { atFitLimit, machLabel, screen, uncertainty } from './interpretation'
 import { continent, chooseSurvey } from './continental'
 import { estimate } from './local'
-import { filterCatalogEvents } from '@/state/store'
+import { formatAmplitude } from '@/lib/measurements'
+import { computeCarpetBounds, filterCatalogEvents } from '@/state/store'
 import { fmtLocalClock } from '@/lib/time'
 import { catalogWindow, regionIncludes } from '@/ui/results/Timeline'
 
@@ -125,5 +126,91 @@ describe('archive timeline', () => {
     expect(catalogWindow(catalog).t1).toBe(Date.parse('2026-11-06T07:00:00Z'))
     expect(fmtLocalClock('2026-11-06T15:04:59Z','UTC')).toBe('15:04:59 UTC')
     expect(() => chooseSurvey({schema:'boom.survey/1',days:{}},NaN)).toThrow('valid local')
+  })
+})
+
+
+describe('regional evidence and station playback', () => {
+  it('retains seismic-only fits for inspection without suggesting a pressure arrival', () => {
+    const e = fit()
+    e.picks.forEach(p => { p[2] = 'seismic' })
+    const v = view([e],'tucson')
+    expect(v.catalog.days[0].supersonic_count).toBe(0)
+    expect(v.catalog.events[0].screeningReason).toContain('pressure')
+    expect(v.week.days[0].events[0].verdict).toBe('sonic_boom')
+    const replay = v.entries.get(e.id)!()
+    expect(replay.verdict).toBe('unresolved')
+    expect(computeCarpetBounds(replay)).toMatchObject({minS:-3, maxS:10})
+    e.picks[0][2] = 'pressure'
+    e.picks[0][3] = 'strato'
+    expect(screen(e,'tucson')).toBeTruthy()
+  })
+  it('screens both signs of the offset limit including plausible intervals touching the boundary', () => {
+    for (const offset_km of [-299.514,298.473,297.941,-297,297]) {
+      const e={...fit(),offset_km}
+      expect(atFitLimit(e)).toBe(true)
+      const v=view([e],'tucson')
+      expect(v.catalog.events[0].verdict).toBe('unresolved')
+      expect(v.entries.get(e.id)!().offset_sigma_km).toBeNull()
+    }
+    expect(atFitLimit({...fit(),offset_km:296,offset_sigma_km:3})).toBe(true)
+    expect(atFitLimit({...fit(),offset_km:-296,offset_sigma_km:null})).toBe(false)
+  })
+  it('keeps time zones, precision and scaled velocity units legible', () => {
+    const instant = '2026-11-01T08:30:00.263Z'
+    expect(fmtLocalClock(instant,'America/Phoenix',true,true)).toContain('1:30:00.263 AM MST')
+    expect(fmtLocalClock(instant,'UTC',true,true)).toBe('08:30:00.263 UTC')
+    expect(formatAmplitude(.00000319,'m/s')).toEqual({value:'3.19',unit:'µm/s'})
+    expect(formatAmplitude(1.76e-7,'m/s')).toEqual({value:'176',unit:'nm/s'})
+    expect(formatAmplitude(.00000319,'Pa').unit).toBe('Pa')
+    expect(formatAmplitude(0,'m/s')).toEqual({value:'0',unit:'m/s'})
+    expect(machLabel(view([{...fit(),mach:2.499,mach_sigma:.004}]).catalog.events[0])).toBe('2.499')
+  })
+})
+
+describe('arrival overlap across moving anchors', () => {
+  it('counts absolute onset matches across 07:00Z once and preserves both owner days', () => {
+    const a=fit(), b=fit(2)
+    a.t_utc='2026-11-05T06:59:58.000Z'
+    b.t_utc='2026-11-05T07:00:07.000Z'
+    b.anchor=[32.134,-111]
+    b.llr=32
+    b.picks[0][6]-=9
+    b.picks[1][6]-=6
+    const packet = view([fit()],'tucson').week
+    const day=packet.days[0]
+    packet.days=[
+      {...day,day:'2026-11-04',start:'2026-11-04T07:00:00Z',end:'2026-11-05T07:00:00Z',events:[a]},
+      {...day,start:'2026-11-05T07:00:00Z',end:'2026-11-06T07:00:00Z',events:[b]},
+    ]
+    const v=adaptWeek(parseWeek(JSON.stringify(packet)))
+    expect(v.catalog.days.map(d=>d.event_count)).toEqual([0,1])
+    expect(v.catalog.events[1].relatedFits).toEqual([b.id,a.id])
+    expect(v.entries.get(a.id)!().picks[0].t_onset_utc).toBe(v.entries.get(b.id)!().picks[0].t_onset_utc)
+  })
+  it('links a third fit with strong support while rejecting a separate parallel pass', () => {
+    const a=fit(), b=fit(2,.44), c=fit(3,6.03)
+    b.picks.forEach(p=>{p[6]+=6})
+    c.picks.slice(0,2).forEach(p=>{p[6]-=6})
+    const v=view([c,b,a])
+    expect(v.catalog.days[0].event_count).toBe(1)
+    expect(v.catalog.events[0].relatedFits).toHaveLength(3)
+    expect(view([a,fit(4,6.03)]).catalog.days[0].event_count).toBe(2)
+  })
+  it('never doubles a station or joins distant, crossing or chained fits on shared arrival times', () => {
+    const a=fit(), b=fit(2,15)
+    b.anchor=[32.134,-111]
+    b.picks[0][6]-=15
+    b.picks.push([...b.picks[0]])
+    const count=(...rows:EventRow[])=>view(rows).catalog.days[0].event_count
+    expect(count(a,b)).toBe(2)
+    b.picks[1][6]-=15
+    expect(count(a,b)).toBe(1)
+    expect(count(a,{...b,heading_deg:65})).toBe(2)
+    expect(count(a,{...b,anchor:[32.7,-111]})).toBe(2)
+    const c=fit(3,30)
+    c.anchor=[32.27,-111]
+    c.picks.forEach(p=>{ p[6]-=30 })
+    expect(count(a,b,c)).toBe(2)
   })
 })

@@ -1,6 +1,7 @@
 import { atAnchor, coordinates } from '@/data/continental'
 import { FlightCheck } from './FlightCheck'
 import { openSuccessor, shareLink, useFeed } from '@/data/feed'
+import { formatAmplitude } from '@/lib/measurements'
 import { machLabel, uncertainty } from '@/data/interpretation'
 import { arrivalLabel } from '@/data/local'
 import { DataCredit } from '@/ui/system/DataCredit'
@@ -45,7 +46,7 @@ function buildSummarySentence(
   const n = new Set(ev.picks.map(p => p.site)).size
   const surface = referenceM == null ? '' : ` The map uses a reference elevation of ${Math.round(referenceM).toLocaleString()} m.`
   if (ev.verdict === 'unresolved') {
-    return `Signals at ${n} sites suggest a possible track ${locPhrase}. ${screeningReason ?? 'The cause is uncertain.'} The replay shows the proposed track.${surface}`
+    return `${n} sites recorded signals ${locPhrase}. ${screeningReason ?? 'The cause is uncertain.'} The dashed line shows a possible track. Replay follows the measured arrivals.`
   }
   if (ev.verdict === 'sonic_boom' || ev.verdict === 'likely_boom') {
     const dir = compassProse(ev.heading_deg)
@@ -57,7 +58,7 @@ function buildSummarySentence(
 
 function withUnit(sigma: number | null | undefined, digits: number, unit: string) {
   const label = uncertainty(sigma, digits)
-  return label && <>{label} <span data-unit>{unit}</span></>
+  return label && <>{label}{unit !== '°' && ' '}<span data-unit>{unit}</span></>
 }
 
 function atmosphere(source: string) {
@@ -66,7 +67,7 @@ function atmosphere(source: string) {
   return { value: source.replaceAll('_', ' ') || '—' }
 }
 
-function ReplayBar() {
+function ReplayBar({ unresolved }: { unresolved: boolean }) {
   const playing = useApp((st) => st.replayPlaying)
   const speed = useApp((st) => st.replaySpeed)
   const [minS, maxS] = useApp((st) => st.replayRange)
@@ -150,15 +151,15 @@ function ReplayBar() {
   }
 
   return (
-    <div className={s.replayBox}>
+    <div className={cx(s.replayBox, unresolved && s.stationReplay)}>
       <div className={s.replayTop}>
         <div className={s.playCluster}>
-          <Button size="sm" variant={playing ? 'secondary' : 'primary'} onClick={toggleReplay}>
+          <Button size="sm" variant={playing || unresolved ? 'secondary' : 'primary'} onClick={toggleReplay}>
             <Glyph name={playing ? 'pause' : 'play'} size={11} />
             {playing ? 'PAUSE' : 'PLAY'}
           </Button>
-          <Button size="sm" variant="ghost" onClick={replayEventSequence} title="Replay 3D Mach cone pass from start">
-            REPLAY PASS
+          <Button size="sm" variant="ghost" onClick={replayEventSequence} title={unresolved ? 'Replay recorded arrivals from the start' : 'Replay 3D Mach cone pass from start'}>
+            {unresolved ? 'REPLAY PICKS' : 'REPLAY PASS'}
           </Button>
         </div>
 
@@ -254,6 +255,7 @@ export function BoomDetail() {
 
   const meta = VERDICT_META[summary.verdict]
   const hasTrack = summary.classification === 'supersonic'
+  const unresolved = summary.verdict === 'unresolved'
   const related = summary.relatedFits?.flatMap(id => catalog?.events.filter(e => e.id === id) ?? [])
   const placeName = selectedPlace.id === 'all' ? (summary.region==='na'?'':'Tucson') : selectedPlace.name
   const tz = atAnchor(summary,selectedPlace)
@@ -296,7 +298,10 @@ export function BoomDetail() {
         <p className={s.footnote}>These fits may describe the same pass. The list counts them once.</p>
         {related.map((fit, i) => <button type="button" key={fit.id} aria-pressed={fit.id === summary.id}
           onClick={() => void openEvent(fit.id)}>
-          Fit {i + 1} · {fit.t_utc.slice(11,-1)} UTC · Mach {fit.mach.toFixed(2)}
+          Fit {i + 1} · <time dateTime={fit.t_utc} title={fit.t_utc}>
+            {fmtLocalDayShort(fit.t_utc,tz) !== fmtLocalDayShort(summary.t_utc,tz) && fmtLocalDayShort(fit.t_utc,tz) + ' '}
+            {fmtLocalClock(fit.t_utc, tz, true, true)}
+          </time> · Mach {machLabel(fit)}
         </button>)}
       </div>}
       {retired && <p role="status">This interpretation is no longer in the current catalog.</p>}
@@ -309,7 +314,7 @@ export function BoomDetail() {
         <>
           <p className={s.prose}>{buildSummarySentence(event, placeName, selectedPlace.lat, selectedPlace.lon, tz, summary.model?.origin[2], summary.screeningReason)}</p>
 
-          {hasTrack ? <ReplayBar /> : null}
+          {hasTrack ? <ReplayBar unresolved={unresolved} /> : null}
 
           {summary.region==='na' && <p className={s.footnote}>
             Experimental North America sample · {coordinates(event)}. Station rows jump to measured arrivals.
@@ -356,11 +361,12 @@ export function BoomDetail() {
 
           </>}
           {/* 02 / WHO HEARD IT */}
-          <Rule index="02">WHO HEARD IT ({event.picks.length})</Rule>
+          <Rule index="02">{unresolved ? 'STATION READINGS' : 'WHO HEARD IT'} ({event.picks.length})</Rule>
           <div className={s.stationList}>
             {event.picks.map((p) => {
-              const glyph = p.phase === 'direct' ? 'sonic_boom' : p.phase === 'seismic' ? 'earthquake' : 'likely_boom'
-              const col = p.phase === 'direct' ? 'var(--signal)' : 'var(--ice)'
+              const amplitude = formatAmplitude(p.peak_phys, p.unit)
+              const glyph = unresolved ? 'not_a_boom' : p.phase === 'direct' ? 'sonic_boom' : p.phase === 'seismic' ? 'earthquake' : 'likely_boom'
+              const col = unresolved ? 'var(--bone-2)' : p.phase === 'direct' ? 'var(--signal)' : 'var(--ice)'
               return (
                 <button
                   key={p.nslc}
@@ -381,7 +387,7 @@ export function BoomDetail() {
                     {fmtSignedSec(p.resid_s)} <span data-unit>s</span>
                   </span>
                   <span className={s.staAmp}>
-                    {p.peak_phys.toPrecision(3)} <span data-unit>{p.unit}</span>
+                    {amplitude.value} <span data-unit>{amplitude.unit}</span>
                   </span>
                 </button>
               )
@@ -397,7 +403,7 @@ export function BoomDetail() {
           </details>}
           {event.quiet_stations.length > 0 ? (
             <>
-              <div className={s.quietHeader}>QUIET INSIDE PREDICTED CARPET (NEGATIVE EVIDENCE)</div>
+              <div className={s.quietHeader}>{unresolved ? 'QUIET STATIONS NEAR THIS FIT' : 'QUIET INSIDE PREDICTED CARPET (NEGATIVE EVIDENCE)'}</div>
               <div className={s.stationList}>
                 {event.quiet_stations.map((q) => (
                   <a

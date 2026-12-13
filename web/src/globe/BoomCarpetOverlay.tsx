@@ -9,7 +9,7 @@
  *  - Faceted delta-wing supersonic aircraft + pre-tabulated fading 1px contrail + live DOM anchor
  *  - Zero per-frame `Vector3` allocations inside `useFrame`
  */
-import { machLabel } from '@/data/interpretation'
+import { isCandidate, machLabel } from '@/data/interpretation'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, PerspectiveCamera, Vector3 } from 'three'
@@ -21,6 +21,7 @@ import { palette } from '@/ui/system/palette'
 import { BoomSequenceController, buildSequenceConfig } from './boomSequence'
 import {
   buildDeltaWingGeometry,
+  buildHypotheticalTrackPoints,
   buildSecondaryCarpetEdges,
   createAircraftScratch,
   createCarpetBufferGeometry,
@@ -47,8 +48,65 @@ export function BoomCarpetOverlay() {
   const event = useApp(selectSelectedEvent)
   const sequenceTrigger = useApp((s) => s.sequenceTrigger)
 
-  if (!event || !event.carpet_grid.s_km.length) return null
+  if (!event) return null
+  if (event.verdict === 'unresolved') {
+    return <HypotheticalTrackScene key={`${event.id}:${sequenceTrigger}`} event={event} />
+  }
+  if (!isCandidate(event) || !event.carpet_grid.s_km.length) return null
   return <ActiveBoomScene key={`${event.id}:${sequenceTrigger}`} event={event} />
+}
+
+/**
+ * An unresolved supersonic fit stays available to the station timeline without implying that
+ * the fitted aircraft or carpet is observed. Keep its single visual cue as a quiet dashed track.
+ */
+function HypotheticalTrackScene({ event }: { event: PublishedEvent }) {
+  const rt = useRuntime()
+  const { gl } = useThree()
+  const track = useMemo(() => {
+    const points = buildHypotheticalTrackPoints(event.track_pts)
+    const line = new Hairline({
+      capacity: Math.max(1, points.length - 1),
+      color: lin(palette.bone),
+      width: 0.9,
+      opacity: 0.34,
+      uPx: rt.uniforms.uPx,
+    })
+    line.setPoints(points, undefined, points.length, true)
+    return line
+  }, [event.track_pts, rt])
+
+  useEffect(() => {
+    rt.sequence.eventId = event.id
+    rt.sequence.phase = 'manual'
+    rt.sequence.carpetOpacity = 0
+    rt.sequence.coneOpacity = 0
+    rt.sequence.fanOpacity = 0
+    rt.sequence.liveGlow = 0
+    rt.sequence.sweepBlend = 0
+    rt.sequence.cameraActive = false
+    return () => {
+      if (rt.sequence.eventId === event.id) {
+        rt.sequence.eventId = null
+        rt.sequence.phase = 'idle'
+        rt.sequence.carpetOpacity = 0
+        rt.sequence.coneOpacity = 0
+        rt.sequence.fanOpacity = 0
+        rt.sequence.liveGlow = 0
+        rt.sequence.sweepBlend = 0
+        rt.sequence.cameraActive = false
+      }
+    }
+  }, [rt, event.id])
+
+  useEffect(() => () => track.dispose(), [track])
+
+  useFrame((state) => {
+    track.setResolution(gl.domElement.width, gl.domElement.height, state.camera)
+    track.setFade(1)
+  }, FRAME.scene)
+
+  return <mesh geometry={track.geometry} material={track.material} renderOrder={3} frustumCulled={false} />
 }
 
 function ActiveBoomScene({ event }: { event: PublishedEvent }) {
@@ -405,11 +463,9 @@ function ActiveBoomScene({ event }: { event: PublishedEvent }) {
         anchor.x = (tmp.ndc.x * 0.5 + 0.5) * state.size.width
         anchor.y = (-tmp.ndc.y * 0.5 + 0.5) * state.size.height
         const heading = Math.round(event.heading_deg)
-        anchor.title = event.verdict === 'unresolved'
-          ? `FIT · MACH ${machLabel(event)} · ${heading}°`
-          : `MACH ${machLabel(event)} · HDG ${heading}° ${compassLabel(event.heading_deg)}`
+        anchor.title = `MACH ${machLabel(event)} · HDG ${heading}° ${compassLabel(event.heading_deg)}`
         anchor.meta = `${event.alt_km.toFixed(1)} km ALT · T${relS >= 0 ? '+' : '−'}${Math.abs(relS).toFixed(1)} s`
-        anchor.tone = event.verdict === 'unresolved' ? 'bone' : 'signal'
+        anchor.tone = 'signal'
       }
     }
   }, FRAME.scene)

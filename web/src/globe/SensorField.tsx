@@ -11,7 +11,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, PerspectiveCamera, Vector3, Vector2, Raycaster, Sphere } from 'three'
 import type { CatalogEventSummary, EventPick, StationEntry } from '@/data/types'
-import { isCandidate } from '@/data/interpretation'
+import { formatAmplitude } from '@/lib/measurements'
+import { isCandidate, machLabel } from '@/data/interpretation'
 import { atAnchor } from '@/data/continental'
 import { locationPoint } from '@/data/local'
 import { search } from '@/data/feed'
@@ -81,6 +82,7 @@ export function SensorField() {
 
     if (event) {
       const isBoom = event.classification === 'supersonic'
+      const isHypothetical = event.verdict === 'unresolved'
       for (const q of event.quiet_stations) {
         const cur = bySite.get(q.site)
         if (cur) {
@@ -102,7 +104,7 @@ export function SensorField() {
         }
       }
       for (const p of event.picks) {
-        const code = !isBoom ? 4 : p.phase === 'direct' ? 1 : 2
+        const code = isHypothetical ? 9 : !isBoom ? 4 : p.phase === 'direct' ? 1 : 2
         const cur = bySite.get(p.site)
         if (cur) {
           if (!cur.pick || p.phase === 'direct' || p.kind === 'pressure') {
@@ -389,7 +391,7 @@ export function SensorField() {
             const ev = hoveredItem.catalogEvent
             const tz = atAnchor(ev,st.selectedPlace)
             anchor.title = isCandidate(ev)
-              ? `${ev.verdict === 'sonic_boom' ? 'SONIC BOOM' : 'LIKELY BOOM'} · MACH ${ev.mach.toFixed(2)}`
+              ? `${ev.verdict === 'sonic_boom' ? 'SONIC BOOM' : 'LIKELY BOOM'} · MACH ${machLabel(ev)}`
               : ev.verdict === 'unresolved' ? 'UNRESOLVED SIGNAL'
               : ev.verdict === 'earthquake' ? 'SEISMIC EVENT' : 'POINT ACOUSTIC'
             anchor.meta = `${fmtLocalClock(ev.t_utc, tz)} · ${ev.n_picks} PICKS`
@@ -401,9 +403,10 @@ export function SensorField() {
             anchor.tone = 'ice'
           } else if (hoveredItem.pick) {
             const p = hoveredItem.pick
+            const amplitude = formatAmplitude(p.peak_phys, p.unit)
             anchor.title = `${p.site} · ${p.phase.toUpperCase()}`
-            anchor.meta = `${fmtSignedSec(p.resid_s)} s RESID · ${p.peak_phys.toFixed(2)} ${p.unit}`
-            anchor.tone = p.phase === 'direct' ? 'signal' : 'ice'
+            anchor.meta = `${fmtSignedSec(p.resid_s)} s RESID · ${amplitude.value} ${amplitude.unit}`
+            anchor.tone = event?.verdict === 'unresolved' ? 'bone' : p.phase === 'direct' ? 'signal' : 'ice'
           } else if (hoveredItem.quietCrossKm !== undefined) {
             anchor.title = `${hoveredItem.site} · QUIET IN CARPET`
             anchor.meta = `${Math.abs(hoveredItem.quietCrossKm).toFixed(1)} km CROSS-TRACK · NO TRIGGER`

@@ -16,6 +16,13 @@ export const CARPET_LIFT = 1.00045
 export const CONE_FOOT_LIFT = 1.00055
 export const FAN_LIFT = 1.0006
 
+/** Build the elevated world-space polyline used for an unresolved, hypothetical track. */
+export function buildHypotheticalTrackPoints(trackPts: readonly TrackPoint[]): Vector3[] {
+  return trackPts.map((point) =>
+    latLonToWorld(point.lat, point.lon, 1 + Math.max(0.2, point.alt_km) / EARTH_RADIUS_KM),
+  )
+}
+
 export interface CarpetMeshData {
   positions: Float32Array
   along: Float32Array

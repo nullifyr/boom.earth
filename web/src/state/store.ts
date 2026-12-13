@@ -108,6 +108,13 @@ export function computeCarpetBounds(ev: PublishedEvent): {
   carpetStartS: number
   carpetEndS: number
 } {
+  if (ev.verdict === 'unresolved' && ev.picks.length) {
+    // The proposed track has no asserted footprint. Replay the actual station onsets.
+    const times = ev.picks.map(p => p.t_rel_s)
+    const minS = Math.floor(Math.min(...times)) - 3
+    const maxS = Math.ceil(Math.max(...times)) + 6
+    return { minS, maxS, carpetStartS: minS, carpetEndS: maxS }
+  }
   let cMin = Infinity
   let cMax = -Infinity
   for (const row of ev.carpet_grid.t_arrive_rel_s) {
@@ -326,19 +333,19 @@ export const useApp = create<AppState>((set, get) => ({
       set({selectedReplay: ev})
       if (ev && get().selectedEventId === summary.id) {
         const bounds = computeCarpetBounds(ev)
-        const isBoom = ev.classification === 'supersonic'
+        const hasReplay = ev.classification === 'supersonic'
         replayClock.configure({
           eventId: ev.id,
           eventEpochMs: Date.parse(ev.t_utc),
           minS: bounds.minS,
           maxS: bounds.maxS,
-          startRelS: isBoom ? bounds.carpetStartS : 0,
-          playing: isBoom,
-          manualOverride: false,
+          startRelS: hasReplay ? bounds.carpetStartS : 0,
+          playing: hasReplay,
+          manualOverride: ev.verdict === 'unresolved',
         })
         set((cur) => ({
           replayRange: [bounds.minS, bounds.maxS],
-          replayPlaying: isBoom,
+          replayPlaying: hasReplay,
           sequenceTrigger: cur.sequenceTrigger + 1,
         }))
       }
@@ -360,7 +367,7 @@ export const useApp = create<AppState>((set, get) => ({
       maxS: bounds.maxS,
       startRelS: bounds.carpetStartS,
       playing: true,
-      manualOverride: false,
+      manualOverride: ev.verdict === 'unresolved',
     })
     set((cur) => ({
       replayRange: [bounds.minS, bounds.maxS],

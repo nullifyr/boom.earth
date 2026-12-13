@@ -11,6 +11,7 @@
  * Copyright (c) 2026 Armaan Gupta, MIT License. See THIRD_PARTY_NOTICES.md.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { machLabel } from '@/data/interpretation'
 import type { CatalogEventSummary, CatalogIndex } from '@/data/types'
 import { clamp, MS_PER_DAY, sunElevationDeg } from '@/lib/geo'
 import { isStacked } from '@/lib/layout'
@@ -356,7 +357,8 @@ export function Timeline() {
     <section ref={dockRef} className={s.dock} aria-label="Event timeline">
       <div className={s.head}>
         <div className={s.headLeft}>
-          <span className={s.idx}>00</span>
+          {verdictFilter === 'all' ? <span className={s.idx}>00</span> :
+            <span className={s.filtered} role="status">FILTER · {verdictFilter.toUpperCase()}</span>}
           <span>/</span>
           <span>
             TIMELINE · {tz.toUpperCase()}{tzShort===tz?'':' ('+tzShort+')'}
@@ -478,7 +480,7 @@ export function Timeline() {
                   </span>
                   <span>
                     {hover.ev.verdict === 'sonic_boom' || hover.ev.verdict === 'likely_boom'
-                      ? `MACH ${hover.ev.mach.toFixed(2)} · ${hover.ev.n_picks} PICKS · LLR ${hover.ev.llr.toFixed(1)}`
+                      ? `MACH ${machLabel(hover.ev)} · ${hover.ev.n_picks} PICKS · LLR ${hover.ev.llr.toFixed(1)}`
                       : `${VERDICT_META[hover.ev.verdict].shortLabel} · ${hover.ev.n_picks} PICKS`}
                   </span>
                 </div>

@@ -44,6 +44,7 @@ export interface CatalogEventSummary {
   groupedUnder?: string
   relatedFits?: string[]
   screeningReason?: string
+  mach_sigma?: number | null
   model?: import("./arrival").ArrivalModel
   id: string
   region: string

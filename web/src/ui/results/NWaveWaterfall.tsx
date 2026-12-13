@@ -9,6 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DecodedSnippetPack, DecodedSnippetTrace, EventPick, PublishedEvent } from '@/data/types'
+import { formatAmplitude } from '@/lib/measurements'
 import { playAcceleratedNWave, type AudioPlaybackHandle } from '@/lib/audio'
 import { fmtSignedSec } from '@/lib/time'
 import { replayClock } from '@/state/replayClock'
@@ -369,25 +370,28 @@ export function NWaveWaterfall({
 
             {/* Semantic DOM right column: peak physical amplitude & residual */}
             <div className={s.rightCol} style={{ paddingBottom: `${AXIS_H}px` }}>
-              {rows.map((r, idx) => (
-                <button
-                  key={r.pick.nslc}
-                  type="button"
-                  className={cx(s.ampRow, idx === selectedAudioIdx && s.metaSelected)}
-                  style={{ height: `${ROW_H}px` }}
-                  onClick={() => {
-                    setSelectedAudioIdx(idx)
-                    replayClock.seek(r.pick.t_rel_s)
-                  }}
-                >
-                  <span className={s.ampVal}>
-                    {r.pick.peak_phys.toPrecision(3)} <span data-unit>{r.pick.unit}</span>
-                  </span>
-                  <span className={s.residVal}>
-                    {fmtSignedSec(r.pick.resid_s, 2)} <span data-unit>s</span>
-                  </span>
-                </button>
-              ))}
+              {rows.map((r, idx) => {
+                const amplitude = formatAmplitude(r.pick.peak_phys, r.pick.unit)
+                return (
+                  <button
+                    key={r.pick.nslc}
+                    type="button"
+                    className={cx(s.ampRow, idx === selectedAudioIdx && s.metaSelected)}
+                    style={{ height: `${ROW_H}px` }}
+                    onClick={() => {
+                      setSelectedAudioIdx(idx)
+                      replayClock.seek(r.pick.t_rel_s)
+                    }}
+                  >
+                    <span className={s.ampVal}>
+                      {amplitude.value} <span data-unit>{amplitude.unit}</span>
+                    </span>
+                    <span className={s.residVal}>
+                      {fmtSignedSec(r.pick.resid_s, 2)} <span data-unit>s</span>
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           </div>
 

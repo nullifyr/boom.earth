@@ -163,6 +163,7 @@ export function CameraDirector() {
         !rt.reducedMotion &&
         activeEvent &&
         activeEvent.classification === 'supersonic' &&
+        activeEvent.verdict !== 'unresolved' &&
         (rt.sequence.phase === 'arm' || rt.sequence.phase === 'chase')
       ) {
         const ok = interpolateTrackAtInto(activeEvent.track_pts, replayClock.state.relS, tmp.craftOut)
@@ -265,6 +266,7 @@ export function CameraDirector() {
       !rt.reducedMotion &&
       !userInterruptedSeq.current &&
       activeEvent &&
+      activeEvent.verdict !== 'unresolved' &&
       (rt.sequence.phase === 'chase' || rt.sequence.phase === 'sweep')
     ) {
       // Scripted Chase -> Sweep dolly (52° chase -> 40° array range as shockfront sweeps)

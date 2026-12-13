@@ -2,6 +2,10 @@ import tzLookup from '@photostructure/tz-lookup'
 import { haversineKm } from '@/lib/geo'
 import type { NamedPlace } from './places'
 import type { CatalogEventSummary } from './types'
+import { parseSurvey, validateSurvey, type SurveyDay, type SurveyIndex } from './validation'
+
+export { parseSurvey, validateSurvey }
+export type { SurveyDay, SurveyIndex }
 
 export const continent: NamedPlace = {
   id: 'all',
@@ -13,45 +17,6 @@ export const continent: NamedPlace = {
   radiusKm: 0,
 }
 
-export interface SurveyDay {
-  key: string
-  reporting: number
-  pressure: number
-  first: string
-  through: string
-  events: number
-  booms: number
-}
-export interface SurveyIndex {
-  schema: 'boom.survey/1'
-  days: Record<string, SurveyDay>
-}
-
-export function parseSurvey(text: string): SurveyIndex {
-  const result: SurveyIndex = JSON.parse(text)
-  const dates = Object.entries(result.days)
-  if (
-    result.schema !== 'boom.survey/1' ||
-    !dates.length ||
-    dates.some(
-      ([date, entry]) =>
-        !/^\d{4}-\d\d-\d\d(?:T[01][02468]|T2[02])?$/.test(date) ||
-        !/^[a-f0-9]{64}$/.test(entry.key) ||
-        ![entry.reporting, entry.pressure, entry.events, entry.booms].every(
-          (n) => Number.isSafeInteger(n) && n >= 0,
-        ) ||
-        entry.pressure > entry.reporting ||
-        entry.booms > entry.events ||
-        !entry.first.startsWith(date.slice(0, 10)) ||
-        !entry.first.endsWith('Z') ||
-        !entry.through.endsWith('Z') ||
-        !(Date.parse(entry.through) <= Date.parse(date.slice(0, 10) + 'T00:00:00Z') + 86400000) ||
-        !(Date.parse(entry.through) > Date.parse(entry.first)),
-    )
-  )
-    throw Error('Invalid survey dates')
-  return result
-}
 export function chooseSurvey(index: SurveyIndex, when?: number, block?: string) {
   if (when != null && !Number.isFinite(when)) throw Error('Enter a valid local date and time.')
   if (block && Object.hasOwn(index.days, block)) return block

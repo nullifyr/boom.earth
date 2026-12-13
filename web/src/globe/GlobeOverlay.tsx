@@ -16,7 +16,7 @@ import type { Anchor, GlobeRuntime } from './runtime'
 import s from './GlobeCanvas.module.css'
 
 function hideCallout(root: HTMLDivElement | null, titleEl: HTMLSpanElement | null, metaEl: HTMLSpanElement | null) {
-  if (!root || root.style.opacity === '0') return
+  if (!root || (root.style.opacity === '0' && !titleEl?.textContent && !metaEl?.textContent)) return
   root.style.opacity = '0'
   root.removeAttribute('data-flip')
   root.removeAttribute('data-compact')
@@ -42,22 +42,29 @@ function applyCallout(
     hideCallout(root, titleEl, metaEl)
     return
   }
-  const margin = 24
+  const narrow = vpW - rightInset < 510
+  const margin = narrow ? 8 : 24
   const maxX = Math.max(margin + 40, vpW - rightInset - margin)
-  const inBounds = anchor.x >= margin && anchor.x <= maxX && anchor.y >= topInset && anchor.y <= vpH - 28
+  const edgeSlack = narrow ? 32 : 0
+  const inBounds = anchor.x >= margin - edgeSlack && anchor.x <= maxX + edgeSlack &&
+    anchor.y >= topInset - edgeSlack && anchor.y <= vpH - 28 + edgeSlack
   if (!inBounds) {
     hideCallout(root, titleEl, metaEl)
     return
   }
 
-  root.style.transform = `translate3d(${anchor.x.toFixed(1)}px, ${anchor.y.toFixed(1)}px, 0)`
-  root.style.opacity = '1'
+  const x = narrow ? Math.min(maxX, Math.max(margin, anchor.x)) : anchor.x
+  const y = narrow ? Math.min(vpH - 12, Math.max(topInset + 8, anchor.y)) : anchor.y
+  root.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+  const edge = Math.min(anchor.x - margin, maxX - anchor.x, anchor.y - topInset, vpH - 28 - anchor.y)
+  root.style.opacity = narrow && edge < 0 ? String(1 + edge / edgeSlack) : '1'
   root.dataset.flip = anchor.x > maxX - 240 ? '1' : '0'
-  const narrow = vpW - rightInset < 510
   root.dataset.compact = narrow ? '1' : '0'
   if (narrow) {
-    const center = Math.min(maxX - 104, Math.max(margin + 104, anchor.x))
-    root.style.setProperty('--label-center', (center - anchor.x).toFixed(1) + 'px')
+    const centerMin = Math.min(maxX, margin + 104)
+    const centerMax = Math.max(centerMin, maxX - 104)
+    const center = Math.min(centerMax, Math.max(centerMin, anchor.x))
+    root.style.setProperty('--label-center', (center - x).toFixed(1) + 'px')
   } else {
     root.style.removeProperty('--label-center')
   }
@@ -100,16 +107,26 @@ export function GlobeOverlay({ runtime }: { runtime: GlobeRuntime }) {
         Math.abs(aircraft.x - pAnchor.x) < 260
       const pEl = placeRef.current
       if (pEl && placeTitle.current && placeMeta.current) {
-        if (crowded || !pAnchor || !pAnchor.visible || pAnchor.x > w - rightInset - 24 || pAnchor.x < 24 || pAnchor.y < topInset || pAnchor.y > h - 30) {
+        const narrow = w - rightInset < 510
+        const margin = narrow ? 8 : 24
+        const maxX = Math.max(margin + 40, w - rightInset - margin)
+        const edgeSlack = narrow ? 32 : 0
+        const pInBounds = pAnchor && pAnchor.x >= margin - edgeSlack && pAnchor.x <= maxX + edgeSlack &&
+          pAnchor.y >= topInset - edgeSlack && pAnchor.y <= h - 30 + edgeSlack
+        if (crowded || !pAnchor || !pAnchor.visible || !pInBounds) {
           hideCallout(pEl, placeTitle.current, placeMeta.current)
         } else {
-          pEl.style.transform = `translate3d(${pAnchor.x.toFixed(1)}px, ${pAnchor.y.toFixed(1)}px, 0)`
+          const x = narrow ? Math.min(maxX, Math.max(margin, pAnchor.x)) : pAnchor.x
+          const y = narrow ? Math.min(h - 12, Math.max(topInset + 8, pAnchor.y)) : pAnchor.y
+          pEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
           pEl.style.opacity = '1'
           pEl.dataset.flip = pAnchor.x > (w - rightInset) / 2 ? '1' : '0'
-          const narrow = w - rightInset < 510
           pEl.dataset.compact = narrow ? '1' : '0'
           if (narrow) {
-            pEl.style.setProperty('--label-center', (Math.min(w-rightInset-120,Math.max(120,pAnchor.x))-pAnchor.x).toFixed(1)+'px')
+            const centerMin = Math.min(maxX, margin + 104)
+            const centerMax = Math.max(centerMin, maxX - 104)
+            const center = Math.min(centerMax, Math.max(centerMin, pAnchor.x))
+            pEl.style.setProperty('--label-center', (center - pAnchor.x).toFixed(1) + 'px')
           } else {
             pEl.style.removeProperty('--label-center')
           }

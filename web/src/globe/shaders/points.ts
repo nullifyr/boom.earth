@@ -55,6 +55,7 @@ export const starsFragment = glsl`
  *   aState == 7 : overview earthquake mark        -> ring + dot ◎ in --ice
  *   aState == 8 : overview not_a_boom mark        -> outline circle ○ in --bone-2
  *
+ *   aState == 9 : measured pick on unresolved fit -> ring + center dot in --bone
  *   aPulse in (0, 1): normalized 900 ms real-time arrival impact ring drawn right inside the sprite.
  */
 export const sensorsVertex = glsl`
@@ -131,6 +132,11 @@ export const sensorsVertex = glsl`
       cssSize = 10.0;
       alpha = 0.92;
       col = uIce * 1.12;
+      shape = 4.0;
+    } else if (aState >= 8.5) {
+      cssSize = 9.5;
+      alpha = 0.94;
+      col = uBone;
       shape = 4.0;
     } else if (aState >= 7.5) {
       cssSize = 8.5;

@@ -1,6 +1,6 @@
 import { archiveInfo, browseArchive, browseContinent, search, useFeed } from '@/data/feed'
 import { continent } from '@/data/continental'
-import { isCandidate } from '@/data/interpretation'
+import { isCandidate, machLabel } from '@/data/interpretation'
 import { addressMatches, browserPosition, localInstants } from '@/data/local'
 import type { NamedPlace } from '@/data/places'
 import { DataCredit } from '@/ui/system/DataCredit'
@@ -83,7 +83,7 @@ export function Landing() {
     setSearchText('')
     const requested = place.id === 'all' && !when ? undefined : fixed ?? times[0]
     if (place.region === 'na' && place.id === 'all')
-      void browseContinent({...continent, when:requested})
+      void browseContinent({...continent, tz: place.tz, when:requested})
     else void search({...place,when:requested})
   }
   async function lookup(gps:boolean) {
@@ -200,12 +200,12 @@ export function Landing() {
               type="button"
               className={s.latestCallout}
               onClick={() => void openEvent(latestBoom.id)}
-              aria-label={`Inspect latest boom candidate, Mach ${latestBoom.mach.toFixed(2)} on ${fmtLocalDayShort(latestBoom.t_utc, latestTz)}`}
+              aria-label={`Inspect latest boom candidate, Mach ${machLabel(latestBoom)} on ${fmtLocalDayShort(latestBoom.t_utc, latestTz)}`}
             >
               <div className={s.latestMeta}>
                 <span className={s.latestTop}>
                   <Glyph name="sonic_boom" size={12} color="var(--signal)" />
-                  LATEST BOOM CANDIDATE · MACH {latestBoom.mach.toFixed(2)}
+                  LATEST BOOM CANDIDATE · MACH {machLabel(latestBoom)}
                 </span>
                 <span className={s.latestSub}>
                   {fmtLocalDayShort(latestBoom.t_utc, latestTz)} {fmtLocalClock(latestBoom.t_utc, latestTz, false)} ·

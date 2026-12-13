@@ -37,16 +37,17 @@ export function zoneAbbr(isoOrMs: string | number, tz = DEFAULT_TZ): string {
   }
 }
 
-export function fmtLocalClock(isoOrMs: string | number, tz = DEFAULT_TZ, withSeconds = true): string {
+export function fmtLocalClock(isoOrMs: string | number, tz = DEFAULT_TZ, withSeconds = true, withMillis = false): string {
   const ms = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(isoOrMs)
   if (!Number.isFinite(ms)) return '—'
-  if (tz === 'UTC') return fmtUtcTime(ms).slice(0, withSeconds ? 8 : 5) + ' UTC'
+  if (tz === 'UTC') return new Date(ms).toISOString().slice(11, withMillis ? 23 : withSeconds ? 19 : 16) + ' UTC'
   try {
     const f = new Intl.DateTimeFormat('en-US', {
       timeZone: tz,
       hour: 'numeric',
       minute: '2-digit',
-      second: withSeconds ? '2-digit' : undefined,
+      second: withSeconds || withMillis ? '2-digit' : undefined,
+      fractionalSecondDigits: withMillis ? 3 : undefined,
       hour12: true,
     })
     return `${f.format(new Date(ms))} ${zoneAbbr(ms, tz)}`

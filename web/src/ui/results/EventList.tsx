@@ -1,3 +1,4 @@
+import { machLabel } from '@/data/interpretation'
 import { atAnchor, coordinates } from '@/data/continental'
 import { ContinentalPanel } from './ContinentalPanel'
 import { archiveInfo, browseArchive, browseContinent, search, useFeed } from '@/data/feed'
@@ -174,7 +175,7 @@ export function EventList() {
               ),
             )
             const tz = atAnchor(ev,selectedPlace)
-            const aria = `${meta.title}${ev.relatedFits ? ", "+ev.relatedFits.length+" related fits" : ""}, ${fmtLocalDayShort(ev.t_utc, tz)} ${fmtLocalClock(ev.t_utc, tz, false)}, ${ev.n_picks} picks${isBoom ? `, Mach ${ev.mach.toFixed(2)}` : ''}`
+            const aria = `${meta.title}${ev.relatedFits ? ", "+ev.relatedFits.length+" related fits" : ""}, ${fmtLocalDayShort(ev.t_utc, tz)} ${fmtLocalClock(ev.t_utc, tz, false)}, ${ev.n_picks} picks${isBoom ? `, Mach ${machLabel(ev)}` : ''}`
 
             return (
               <button
@@ -200,7 +201,7 @@ export function EventList() {
                   <div className={s.rowSpecs}>
                     {isBoom ? (
                       <>
-                        MACH {ev.mach.toFixed(2)} · HDG {Math.round(ev.heading_deg)}
+                        MACH {machLabel(ev)} · HDG {Math.round(ev.heading_deg)}
                         <span data-unit>°</span> {compassLabel(ev.heading_deg)}{(!surveying || selectedPlace.id!=='all') && <> · {distKm} km</>} · {ev.n_picks} PICKS
                       </>
                     ) : (

@@ -51,6 +51,21 @@ describe('verified snapshot cache', () => {
     }
   })
 
+  it('returns isolated parsed JSON copies while sharing one verified parse', async () => {
+    const bytes = encoder.encode('{"nested":{"value":1}}')
+    const key = await digest(bytes)
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(bytes))
+    try {
+      const first = await verifiedJson<{ nested: { value: number } }>('/observations', key)
+      first.nested.value = 9
+      const second = await verifiedJson<{ nested: { value: number } }>('/observations', key)
+      expect(second).toEqual({ nested: { value: 1 } })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    } finally {
+      fetchMock.mockRestore()
+    }
+  })
+
   it('keeps a frequently reused asset when the oldest cold entry is evicted', async () => {
     const values = await Promise.all(Array.from({length:33}, async (_, i) => {
       const bytes = encoder.encode(JSON.stringify({ i }))
@@ -100,6 +115,12 @@ describe('verified snapshot cache', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
       expect(first.digest).toBe(key)
       expect(second.kind).toBe('synthetic')
+      first.week.days[0].reporting = 99
+      first.refs.set('fake', key)
+      const third = await loadSnapshot(key)
+      expect(third.week.days[0].reporting).toBe(0)
+      expect(third.refs.size).toBe(0)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
     } finally {
       fetchMock.mockRestore()
     }

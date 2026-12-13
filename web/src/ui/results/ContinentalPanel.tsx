@@ -1,5 +1,4 @@
 import { browseContinent, useFeed } from '@/data/feed'
-import { continent } from '@/data/continental'
 import { useApp } from '@/state/store'
 import { fmtLocalClock, fmtLocalDayShort } from '@/lib/time'
 import s from './ContinentalPanel.module.css'
@@ -47,7 +46,7 @@ export function ContinentalPanel() {
         <button
           className={s.refresh}
           type="button"
-          onClick={() => void browseContinent(place.id === 'all' ? continent : place)}
+          onClick={() => void browseContinent(place)}
         >
           Load updated survey
         </button>

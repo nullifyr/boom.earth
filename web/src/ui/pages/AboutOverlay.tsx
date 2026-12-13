@@ -1,7 +1,7 @@
 /**
  * About / Methodology / Licensing overlay (`data-overlay="about"` pauses globe frameloop).
  */
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import { useApp } from '@/state/store'
 import { Button, Glyph, Rule, VERDICT_META, Wordmark } from '@/ui/system'
 import s from './AboutOverlay.module.css'
@@ -28,7 +28,7 @@ export function AboutOverlay() {
         <div className={s.topBar}>
           <Wordmark size={26} />
           <Button size="sm" onClick={() => setAboutOpen(false)}>
-            <Glyph name="close" size={12} /> CLOSE [ESC]
+            <Glyph name="close" size={12} /> CLOSE <span className={s.shortcut}>[ESC]</span>
           </Button>
         </div>
 
@@ -62,8 +62,9 @@ export function AboutOverlay() {
         <section className={s.section}>
           <Rule index="02">WHAT THE LABELS MEAN</Rule>
           <p className={s.p}>
-            Nearby tracks can be alternative fits to one sound. We group them when times, locations, headings
-            and recording sites agree. You can inspect each original fit. North America is experimental.
+            We group nearby tracks using timing, heading and shared station arrivals. You can inspect every fit.
+            A track without a direct pressure reading, or near the limits of the model, stays unresolved.
+            Its dashed line shows a hypothesis. North America is experimental.
             Its boom count requires at least five direct picks, pressure at two sites at least 2.5 km apart,
             and a log likelihood ratio of 25 or more. If most direct picks come from the Alaska Volcano
             Observatory, both pressure sites must be outside that network. These filters can miss real booms.
@@ -137,9 +138,13 @@ export function AboutOverlay() {
             <li>
               <strong>Geophysical Arrays:</strong> Public infrasound and seismic observations courtesy of EarthScope
               Consortium (IRIS FDSNWS), Raspberry Shake community operators and the Southern California Earthquake Data Center
-              (<a href="https://doi.org/10.7909/C3WD3xH1">SCEDC</a> / <a href="https://doi.org/10.7914/SN/CI">SCSN</a>).
+              (<a href="https://doi.org/10.7909/C3WD3xH1" target="_blank" rel="noreferrer">SCEDC</a> / <a href="https://doi.org/10.7914/SN/CI" target="_blank" rel="noreferrer">SCSN</a>).
               Network citations{' '}
-              {['AE','AM','BC','CI','IU','NP','RE','SC','US'].map(n => <a key={n} href={'https://www.fdsn.org/networks/detail/'+n+'/'}>{n} </a>)}
+              {['AE','AM','BC','CI','IU','NP','RE','SC','US'].map((n,i) => (
+                <Fragment key={n}>{i > 0 && ' · '}
+                  <a href={'https://www.fdsn.org/networks/detail/'+n+'/'} target="_blank" rel="noreferrer">{n}</a>
+                </Fragment>
+              ))}
             </li>
           </ul>
         </section>

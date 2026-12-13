@@ -90,8 +90,12 @@
   background: var(--ink-0);
 }
 
+.stationReplay .scrubThumb,
+.stationReplay .scrubFill { background: var(--bone-2); }
+
 .replayTop {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -283,7 +287,12 @@
   color: var(--bone-2);
 }
 .position { grid-column: 2 / -1; white-space: normal; color: var(--bone-2); font-size: 11px; }
-@media(max-width:420px){ .stationRow { gap: 4px; font-size: 9px; } }
+@media (max-width: 420px) {
+  .stationRow { gap: 4px; font-size: 9px; }
+  .speedBtn { padding-inline: 6px; }
+  .playCluster { gap: 2px; }
+  .replayTop { gap: 5px; }
+}
 
 .flightCheck { display: grid; gap: 8px; line-height: 1.5; }
 .flightCheck p { margin: 0; }

@@ -1,33 +1,13 @@
 import { create } from 'zustand'
 import { useApp } from '@/state/store'
-import { adaptWeek, type Week } from './week'
+import { adaptWeek } from './week'
 import { baseDigest, loadSnapshot, readBounded, verifiedAsset, type Snapshot } from './snapshot'
 import { chooseSurvey, continent, parseSurvey, usesContinentalSurvey, type SurveyIndex } from './continental'
 import type { NamedPlace } from './places'
+import { parseHead, type Head } from './validation'
 
-export type Stage = 'first'|'more'|'best'
-export interface Progress {
-  flightIndex?:string
-  northAmerica?:string
-  state: 'waiting'|'checking'|'preliminary'|'closed'|'delayed'|'gap'|'archive'
-  issued: string
-  expires?: string
-  nextCheck: string | null
-  observationsThrough: string | null
-  analyzedThrough: string | null
-  from?: string
-  to?: string
-  windows: Partial<Record<Stage,[string,string]>>
-  stages: {label:Stage;completed:string}[]
-}
-export interface Head {
-  schema:'boom.head/1'
-  kind:Week['kind']
-  revision:number
-  status:Progress
-  snapshot:string
-  index:string
-}
+export { parseHead, type Head, type Progress } from './validation'
+export type { Stage } from './validation'
 interface Index {
   days:Record<string,string>; events:Record<string,string>
   retired:string[]; successors:Record<string,string[]>
@@ -40,23 +20,6 @@ interface Feed {
 export const useFeed=create<Feed>(()=>({head:null,failed:false,checking:false,browsing:false,offset:0,error:'',newer:[],retired:false}))
 const root='/observations'
 const hash=(x:unknown)=>typeof x==='string' && /^[0-9a-f]{64}$/.test(x)
-const validTime=(x:unknown)=>typeof x==='string' && x.endsWith('Z') && Number.isFinite(Date.parse(x))
-const labels=['first','more','best']
-export function parseHead(raw:string,kind:Week['kind']):Head {
-  const h:Head=JSON.parse(raw)
-  const s=h.status
-  if(h.schema!=='boom.head/1'||kind!==h.kind||!Number.isSafeInteger(h.revision)||h.revision<1||
-    (s.northAmerica!==undefined && !hash(s.northAmerica))||
-    (s.flightIndex!==undefined && !hash(s.flightIndex))||!hash(h.snapshot)||!hash(h.index)||!validTime(s.issued)||!['waiting','checking','preliminary','closed','delayed','gap','archive'].includes(s.state)||
-    ![s.expires,s.observationsThrough,s.analyzedThrough,s.from,s.to,s.nextCheck].every(v=>v==null||validTime(v))||
-    (s.nextCheck && (!s.expires||Date.parse(s.nextCheck)>Date.parse(s.expires)||Date.parse(s.nextCheck)<=Date.parse(s.issued)))||
-    (s.analyzedThrough && (!s.observationsThrough||Date.parse(s.analyzedThrough)>Date.parse(s.observationsThrough)))||
-    !Array.isArray(s.stages)||s.stages.length>3||!s.stages.every(v=>labels.includes(v.label)&&validTime(v.completed))||
-    !Object.entries(s.windows).every(([k,v])=>labels.includes(k)&&Array.isArray(v)&&v.length===2&&v.every(validTime)&&Date.parse(v[0])<=Date.parse(v[1]))) {
-    throw Error('Invalid progress report')
-  }
-  return h
-}
 let indexCache: {key:string;data:Index}|null=null
 async function archive(h:Head) {
   if(indexCache?.key===h.index) return indexCache.data

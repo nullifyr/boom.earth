@@ -22,8 +22,19 @@ A continental packet contains one UTC day in region `na`. Its `survey.windows` p
 
 The [browser display rules](web/src/data/interpretation.ts) apply equally to pinned and recent packets. A packet records what the solver fitted. A fit can remain inspectable under **Unresolved signal** without adding to a boom count. A track replay illustrates the model conditional on that fit. It does not establish the source of the sound.
 
+Every region requires at least one direct pressure reading before a moving-source fit can count as a boom. Seismic-only observations remain available for review. Unresolved replays mark measured arrivals and show a neutral dashed hypothesis without a moving aircraft, cone or predicted area.
+
 The North America survey is experimental. A candidate must have at least five direct picks, a log likelihood ratio of at least 25, Mach in the range 1.075–2.60 and direct pressure at two or more distinct stations at least 2.5 km apart. If a majority of the direct picks come from AV, two such pressure stations must be outside AV. The strongest label in this survey is **Likely boom**. These provisional rules can miss real events. They do not classify volcanoes or other sources by network code.
 
-A fit at a continuous optimizer limit has no symmetric uncertainty displayed. The limits are Mach 1.06–2.65, altitude 5–18 km and signed offset −300 to 300 km. The last starting-grid speed of Mach 2.50 is inside that range. Small positive uncertainties use up to the three decimal places supplied in the packet. Missing or nonpositive values give no interval.
+Near a continuous optimizer limit the browser withholds a symmetric uncertainty estimate and labels the fit unresolved. An offset counts as near the limit when it lies within 3 km of either end of the search interval or when a nominal ±1.96σ interval reaches a limit. The 3 km margin is a conservative display choice. The limits are Mach 1.06–2.65, altitude 5–18 km and signed offset −300 to 300 km. The last starting-grid speed of Mach 2.50 is inside that range. Small positive uncertainties use up to the three decimal places supplied in the packet. Missing or nonpositive values give no interval.
 
-Within an owner day, the browser groups possible alternative track fits when every pair is within five seconds and 10 km, differs in heading by at most 20° and shares at least two stations. It prefers the stronger verdict, then higher log likelihood ratio and more distinct sites. Each group counts once in the timeline, list and archive totals. Use the fit selector in the detail panel to inspect each original solution, recordings and permanent link. A group does not establish the number of physical sources.
+## Comparing nearby fits
+
+The browser groups potential alternatives across all days in the loaded view, including the 07:00 UTC Southwest boundary. To match a station, add its pick delay to each fit’s UTC epoch and compare the resulting instants. Multiple channels at a single station count once. The grouping rules are provisional.
+
+- Every pair must agree in heading within 20° and share at least two stations.
+- The original close-match rule allows up to five seconds and 10 km between anchors.
+- With two shared station arrivals within three seconds at matching phases, including a direct arrival, the anchors may be up to 35 seconds and 25 km apart. The arrival test uses absolute time even across midnight.
+- A third fit within seven seconds and 10 km of an alternative may join when it also passes the two-arrival test against another member. Every pair must meet one of these rules. A chain of overlapping solutions cannot absorb a remote pass.
+
+The strongest verdict comes first, with ties broken by log likelihood ratio, distinct sites and identifier. The representative's owner day gets one event. The full archive computes groups across packet boundaries. A standalone week or permanent link can only compare the fits in its own packet. Select a fit to inspect its station data, replay and original link. These groups cannot establish the number of physical sources.

@@ -124,7 +124,7 @@ export function Hud() {
           <span className={s.deskOnly}>
             {stationCount > 0 ? `${stationCount} SITES REPORTING` : 'SENSORS —'}
             <span className={s.sep}> · </span>
-            {catalog && archiveInfo ? `${archiveInfo.events} EVENTS / ${archiveInfo.days} ARCHIVED DAYS` : catalog ? `${boomCount} CANDIDATES / ${catalog.total_days} D` : dataSource === 'unavailable' ? 'DATA UNAVAILABLE' : 'LOADING ARCHIVE'}
+            {catalog && archiveInfo ? `${archiveInfo.events} EVENTS / ${archiveInfo.days} ARCHIVED DAYS` : catalog ? `${boomCount} ${boomCount === 1 ? 'CANDIDATE' : 'CANDIDATES'} / ${catalog.total_days} D` : dataSource === 'unavailable' ? 'DATA UNAVAILABLE' : 'LOADING ARCHIVE'}
           </span>
           <span className={s.dim}>
             {dataSource === 'synthetic' ? <span className={s.warn}>SIMULATED DATA</span>
@@ -139,7 +139,7 @@ export function Hud() {
       {/* Bottom-Right: Real sub-solar coordinates + camera altitude (remains visible beside docked Sheet) */}
       <CornerReadout corner="br" className={cx(s.brCorner, panelDocked && s.panelOpen, panelDocked && s.aboveTimeline)}>
         <span>{sunStr}</span>
-        <span className={s.dim}>
+        <span className={s.altitude}>
           ALT {cameraAltitudeKm.toLocaleString()} <span data-unit>km</span>
         </span>
       </CornerReadout>
