@@ -1,12 +1,13 @@
 /**
- * Pure 3D geometry & physics helpers for sonic boom carpets, curved hyperbolic Mach wavefront
- * extraction, supersonic track interpolation, and faceted delta-wing aircraft geometry.
+ * CPU geometry and interpolation helpers shared by the raw WebGL replay layer and
+ * the publish/snippet tests. This module intentionally has no renderer or Three
+ * dependency. World coordinates use the globe convention from `gl/math`.
  */
-import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
 import type { CarpetGrid, TrackPoint } from '@/data/types'
-import { clamp, EARTH_RADIUS_KM, latLonToWorld } from '@/lib/geo'
+import { clamp, EARTH_RADIUS_KM, latLonToWorld, type Vec3 } from './gl/math'
 
-// Older bundles wrap each point at ±180°. Stay on the local branch for interpolation.
+// Older signed bundles can cross +/-180 degrees. Interpolate on the short local
+// branch, retaining the continuous longitude for labels and hover readouts.
 function interpolateLongitude(a: number, b: number, fraction: number): number {
   const delta = b - a
   return a + (delta - 360 * Math.round(delta / 360)) * fraction
@@ -16,11 +17,64 @@ export const CARPET_LIFT = 1.00045
 export const CONE_FOOT_LIFT = 1.00055
 export const FAN_LIFT = 1.0006
 
-/** Build the elevated world-space polyline used for an unresolved, hypothetical track. */
-export function buildHypotheticalTrackPoints(trackPts: readonly TrackPoint[]): Vector3[] {
-  return trackPts.map((point) =>
-    latLonToWorld(point.lat, point.lon, 1 + Math.max(0.2, point.alt_km) / EARTH_RADIUS_KM),
-  )
+type VectorLike = readonly number[] | { readonly x: number; readonly y: number; readonly z: number }
+function component(v: VectorLike, i: 0 | 1 | 2): number {
+  if (!('x' in v)) return v[i] ?? 0
+  return i === 0 ? v.x : i === 1 ? v.y : v.z
+}
+
+/** A tiny renderer-independent vector retaining the old x/y/z convenience API. */
+export class GeometryVec3 {
+  [index: number]: number
+  x: number
+  y: number
+  z: number
+
+  constructor(x = 0, y = 0, z = 0) {
+    this.x = x; this.y = y; this.z = z
+    this[0] = x; this[1] = y; this[2] = z
+  }
+
+  set(x: number, y: number, z: number): this {
+    this.x = x; this.y = y; this.z = z
+    this[0] = x; this[1] = y; this[2] = z
+    return this
+  }
+
+  copy(v: VectorLike): this {
+    return this.set(component(v, 0), component(v, 1), component(v, 2))
+  }
+
+  length(): number { return Math.hypot(this[0], this[1], this[2]) }
+  lengthSq(): number { return this[0] ** 2 + this[1] ** 2 + this[2] ** 2 }
+  normalize(): this {
+    const n = this.length() || 1
+    return this.set(this[0] / n, this[1] / n, this[2] / n)
+  }
+  dot(v: VectorLike): number {
+    return this[0] * component(v, 0) + this[1] * component(v, 1) + this[2] * component(v, 2)
+  }
+  distanceTo(v: VectorLike): number {
+    return Math.hypot(this[0] - component(v, 0), this[1] - component(v, 1), this[2] - component(v, 2))
+  }
+  addScaledVector(v: VectorLike, s: number): this {
+    return this.set(this[0] + component(v, 0) * s, this[1] + component(v, 1) * s, this[2] + component(v, 2) * s)
+  }
+  sub(v: VectorLike): this { return this.addScaledVector(v, -1) }
+  multiplyScalar(s: number): this { return this.set(this[0] * s, this[1] * s, this[2] * s) }
+  clone(): GeometryVec3 { return new GeometryVec3(this[0], this[1], this[2]) }
+  toArray(): Vec3 { return [this[0], this[1], this[2]] }
+}
+
+function worldPoint(lat: number, lon: number, radius: number): GeometryVec3 {
+  const p: Vec3 = [0, 0, 0]
+  latLonToWorld(lat, lon, radius, p)
+  return new GeometryVec3(p[0], p[1], p[2])
+}
+
+/** Build the elevated world-space polyline used for an unresolved hypothetical track. */
+export function buildHypotheticalTrackPoints(trackPts: readonly TrackPoint[]): GeometryVec3[] {
+  return trackPts.map((point) => worldPoint(point.lat, point.lon, 1 + Math.max(0.2, point.alt_km) / EARTH_RADIUS_KM))
 }
 
 export interface CarpetMeshData {
@@ -35,373 +89,147 @@ export interface CarpetMeshData {
   tMax: number
 }
 
-/**
- * Convert a Zone C `CarpetGrid` (`lat[nS][nY]`, `lon[nS][nY]`, `t_arrive_rel_s[nS][nY]`) into
- * indexed spherical surface mesh buffers compatible with `ribbonVertex` / `ribbonFragment`.
- */
+/** Convert signed Zone C carpet rows into raw WebGL vertex/index buffers. */
 export function buildCarpetMeshData(grid: CarpetGrid, liftRadius = CARPET_LIFT): CarpetMeshData {
   const nS = grid.s_km.length
   const nY = grid.y_km.length
   if (nS < 2 || nY < 2) {
-    return {
-      positions: new Float32Array(0),
-      along: new Float32Array(0),
-      side: new Float32Array(0),
-      u: new Float32Array(0),
-      index: new Uint32Array(0),
-      nS: 0,
-      nY: 0,
-      tMin: 0,
-      tMax: 0,
-    }
+    return { positions: new Float32Array(), along: new Float32Array(), side: new Float32Array(), u: new Float32Array(), index: new Uint32Array(), nS: 0, nY: 0, tMin: 0, tMax: 0 }
   }
-
-  const vCount = nS * nY
-  const positions = new Float32Array(vCount * 3)
-  const along = new Float32Array(vCount)
-  const side = new Float32Array(vCount)
-  const u = new Float32Array(vCount)
+  const positions = new Float32Array(nS * nY * 3)
+  const along = new Float32Array(nS * nY)
+  const side = new Float32Array(nS * nY)
+  const u = new Float32Array(nS * nY)
   const halfW = Math.max(1e-3, grid.half_width_km)
-  const tmp = new Vector3()
-
   let tMin = Infinity
   let tMax = -Infinity
 
   for (let i = 0; i < nS; i++) {
+    const latRow = grid.lat[i] ?? []
+    const lonRow = grid.lon[i] ?? []
+    const tRow = grid.t_arrive_rel_s[i] ?? []
     const uVal = i / (nS - 1)
-    const latRow = grid.lat[i]
-    const lonRow = grid.lon[i]
-    const tRow = grid.t_arrive_rel_s[i]
     for (let j = 0; j < nY; j++) {
       const idx = i * nY + j
-      latLonToWorld(latRow[j], lonRow[j], liftRadius, tmp)
-      positions[idx * 3] = tmp.x
-      positions[idx * 3 + 1] = tmp.y
-      positions[idx * 3 + 2] = tmp.z
-
-      const tVal = tRow[j]
-      along[idx] = tVal
-      if (tVal < tMin) tMin = tVal
-      if (tVal > tMax) tMax = tVal
-
-      side[idx] = clamp(grid.y_km[j] / halfW, -1, 1)
+      const p: Vec3 = [0, 0, 0]
+      latLonToWorld(latRow[j] ?? 0, lonRow[j] ?? 0, liftRadius, p)
+      positions[idx * 3] = p[0]; positions[idx * 3 + 1] = p[1]; positions[idx * 3 + 2] = p[2]
+      const t = Number.isFinite(tRow[j]) ? tRow[j] : 0
+      along[idx] = t
+      side[idx] = clamp((grid.y_km[j] ?? 0) / halfW, -1, 1)
       u[idx] = uVal
+      tMin = Math.min(tMin, t); tMax = Math.max(tMax, t)
     }
   }
-
-  const quadCount = (nS - 1) * (nY - 1)
-  const index = new Uint32Array(quadCount * 6)
+  const index = new Uint32Array((nS - 1) * (nY - 1) * 6)
   let ptr = 0
   for (let i = 0; i < nS - 1; i++) {
     for (let j = 0; j < nY - 1; j++) {
-      const a = i * nY + j
-      const b = a + 1
-      const c = (i + 1) * nY + j
-      const d = c + 1
-      index[ptr++] = a
-      index[ptr++] = c
-      index[ptr++] = b
-      index[ptr++] = b
-      index[ptr++] = c
-      index[ptr++] = d
+      const a = i * nY + j, b = a + 1, c = (i + 1) * nY + j, d = c + 1
+      index[ptr++] = a; index[ptr++] = c; index[ptr++] = b
+      index[ptr++] = b; index[ptr++] = c; index[ptr++] = d
     }
   }
-
-  return {
-    positions,
-    along,
-    side,
-    u,
-    index,
-    nS,
-    nY,
-    tMin: Number.isFinite(tMin) ? tMin : 0,
-    tMax: Number.isFinite(tMax) ? tMax : 0,
-  }
+  return { positions, along, side, u, index, nS, nY, tMin, tMax }
 }
 
-export function createCarpetBufferGeometry(grid: CarpetGrid, liftRadius = CARPET_LIFT): {
-  geometry: BufferGeometry
-  data: CarpetMeshData
-} {
-  const data = buildCarpetMeshData(grid, liftRadius)
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new BufferAttribute(data.positions, 3))
-  geometry.setAttribute('aAlong', new BufferAttribute(data.along, 1))
-  geometry.setAttribute('aSide', new BufferAttribute(data.side, 1))
-  geometry.setAttribute('aU', new BufferAttribute(data.u, 1))
-  geometry.setIndex(new BufferAttribute(data.index, 1))
-  geometry.computeBoundingSphere()
-  return { geometry, data }
-}
+export interface WavefrontPoint { lat: number; lon: number; side: number; world: GeometryVec3 }
 
-export interface WavefrontPoint {
-  lat: number
-  lon: number
-  side: number
-  world: Vector3
-}
-
-/** Preallocate a reusable pool of `WavefrontPoint` structs for zero-allocation per-frame updates. */
 export function createWavefrontPool(capacity: number): WavefrontPoint[] {
-  return Array.from({ length: capacity }, () => ({ lat: 0, lon: 0, side: 0, world: new Vector3() }))
+  return Array.from({ length: Math.max(0, capacity) }, () => ({ lat: 0, lon: 0, side: 0, world: new GeometryVec3() }))
 }
 
-/**
- * Zero-allocation extraction of the curved hyperbolic ground intersection of the Mach shockfront at
- * time `tRelS`. Writes active ground-contact points into `pool[0..count-1]` and returns `count`.
- */
-export function extractWavefrontIsochroneInto(
-  grid: CarpetGrid,
-  tRelS: number,
-  pool: WavefrontPoint[],
-  liftRadius = CONE_FOOT_LIFT,
-): number {
-  const nS = grid.s_km.length
-  const nY = grid.y_km.length
+/** Zero-allocation extraction of the active curved Mach front into a caller-owned pool. */
+export function extractWavefrontIsochroneInto(grid: CarpetGrid, tRelS: number, pool: WavefrontPoint[], liftRadius = CONE_FOOT_LIFT): number {
+  const nS = grid.s_km.length, nY = grid.y_km.length
   if (nS < 2 || nY < 2 || pool.length === 0) return 0
-
   const halfW = Math.max(1e-3, grid.half_width_km)
   let count = 0
-
   for (let j = 0; j < nY && count < pool.length; j++) {
     for (let i = 0; i < nS - 1; i++) {
-      const t0 = grid.t_arrive_rel_s[i][j]
-      const t1 = grid.t_arrive_rel_s[i + 1][j]
-      if ((t0 <= tRelS && tRelS <= t1) || (t1 <= tRelS && tRelS <= t0)) {
-        const denom = t1 - t0
-        const frac = Math.abs(denom) < 1e-6 ? 0.5 : clamp((tRelS - t0) / denom, 0, 1)
-        const lat = grid.lat[i][j] + (grid.lat[i + 1][j] - grid.lat[i][j]) * frac
-        const lon = interpolateLongitude(grid.lon[i][j], grid.lon[i + 1][j], frac)
-        const dst = pool[count++]
-        dst.lat = lat
-        dst.lon = lon
-        dst.side = clamp(grid.y_km[j] / halfW, -1, 1)
-        latLonToWorld(lat, lon, liftRadius, dst.world)
-        break
-      }
+      const t0 = grid.t_arrive_rel_s[i]?.[j], t1 = grid.t_arrive_rel_s[i + 1]?.[j]
+      if (!Number.isFinite(t0) || !Number.isFinite(t1) || !((t0 <= tRelS && tRelS <= t1) || (t1 <= tRelS && tRelS <= t0))) continue
+      const f = Math.abs(t1 - t0) < 1e-6 ? 0.5 : clamp((tRelS - t0) / (t1 - t0), 0, 1)
+      const lat0 = grid.lat[i]?.[j] ?? 0, lat1 = grid.lat[i + 1]?.[j] ?? 0
+      const lon0 = grid.lon[i]?.[j] ?? 0, lon1 = grid.lon[i + 1]?.[j] ?? 0
+      const dst = pool[count++]
+      dst.lat = lat0 + (lat1 - lat0) * f
+      dst.lon = interpolateLongitude(lon0, lon1, f)
+      dst.side = clamp((grid.y_km[j] ?? 0) / halfW, -1, 1)
+      dst.world.copy(worldPoint(dst.lat, dst.lon, liftRadius))
+      break
     }
   }
   return count
 }
 
-/**
- * Extract the curved hyperbolic ground intersection of the Mach shockfront at time `tRelS`
- * by interpolating along each cross-track column `j` where `t_arrive_rel_s[i][j]` crosses `tRelS`.
- */
-export function extractWavefrontIsochrone(
-  grid: CarpetGrid,
-  tRelS: number,
-  liftRadius = CONE_FOOT_LIFT,
-): WavefrontPoint[] {
-  const nY = grid.y_km.length
-  if (grid.s_km.length < 2 || nY < 2) return []
-  const pool = createWavefrontPool(nY)
+export function extractWavefrontIsochrone(grid: CarpetGrid, tRelS: number, liftRadius = CONE_FOOT_LIFT): WavefrontPoint[] {
+  const pool = createWavefrontPool(grid.y_km.length)
   const count = extractWavefrontIsochroneInto(grid, tRelS, pool, liftRadius)
   return pool.slice(0, count)
 }
 
-/**
- * Build world-space left/right outer ducting corridor polylines at `±grid.secondary_half_width_km`
- * using great-circle cross-track expansion from the carpet centerline. Returns empty arrays if the
- * grid does not specify a wider secondary corridor.
- */
-export function buildSecondaryCarpetEdges(
-  grid: CarpetGrid,
-  liftRadius = FAN_LIFT,
-): { left: Vector3[]; right: Vector3[] } {
-  const nS = grid.s_km.length
-  const nY = grid.y_km.length
-  if (nS < 2 || nY < 2 || !(grid.secondary_half_width_km > grid.half_width_km + 0.5)) {
-    return { left: [], right: [] }
-  }
-
-  const left: Vector3[] = []
-  const right: Vector3[] = []
+/** Build outer 95% corridor edges using the signed carpet cross-track geometry. */
+export function buildSecondaryCarpetEdges(grid: CarpetGrid, liftRadius = FAN_LIFT): { left: GeometryVec3[]; right: GeometryVec3[] } {
+  const nS = grid.s_km.length, nY = grid.y_km.length
+  if (nS < 2 || nY < 2 || !(grid.secondary_half_width_km > grid.half_width_km + 0.5)) return { left: [], right: [] }
   const theta = grid.secondary_half_width_km / EARTH_RADIUS_KM
-  const cosT = Math.cos(theta)
-  const sinT = Math.sin(theta)
-  const midJ = Math.floor(nY / 2)
-
-  const cWorld = new Vector3()
-  const edgeR = new Vector3()
-  const edgeL = new Vector3()
-  const cross = new Vector3()
-
+  const cosT = Math.cos(theta), sinT = Math.sin(theta), mid = Math.floor(nY / 2)
+  const left: GeometryVec3[] = [], right: GeometryVec3[] = []
   for (let i = 0; i < nS; i++) {
-    const latRow = grid.lat[i]
-    const lonRow = grid.lon[i]
-    latLonToWorld(latRow[midJ], lonRow[midJ], 1, cWorld)
-    latLonToWorld(latRow[nY - 1], lonRow[nY - 1], 1, edgeR)
-    latLonToWorld(latRow[0], lonRow[0], 1, edgeL)
-
-    // Cross-track tangent unit vector pointing toward +y (starboard / right)
-    cross.copy(edgeR).sub(edgeL)
-    cross.addScaledVector(cWorld, -cross.dot(cWorld))
-    if (cross.lengthSq() < 1e-12) continue
-    cross.normalize()
-
-    const rPt = new Vector3()
-      .copy(cWorld)
-      .multiplyScalar(cosT)
-      .addScaledVector(cross, sinT)
-      .multiplyScalar(liftRadius)
-    const lPt = new Vector3()
-      .copy(cWorld)
-      .multiplyScalar(cosT)
-      .addScaledVector(cross, -sinT)
-      .multiplyScalar(liftRadius)
-    left.push(lPt)
-    right.push(rPt)
+    const center = worldPoint(grid.lat[i][mid], grid.lon[i][mid], 1)
+    const edgeR = worldPoint(grid.lat[i][nY - 1], grid.lon[i][nY - 1], 1)
+    const edgeL = worldPoint(grid.lat[i][0], grid.lon[i][0], 1)
+    const tangent = edgeR.clone().sub(edgeL)
+    tangent.addScaledVector(center, -center.dot(tangent))
+    if (tangent.lengthSq() < 1e-12) continue
+    tangent.normalize()
+    left.push(center.clone().multiplyScalar(cosT).addScaledVector(tangent, -sinT).multiplyScalar(liftRadius))
+    right.push(center.clone().multiplyScalar(cosT).addScaledVector(tangent, sinT).multiplyScalar(liftRadius))
   }
-
   return { left, right }
 }
 
 export interface InterpolatedAircraft {
-  lat: number
-  lon: number
-  altKm: number
-  world: Vector3
-  forward: Vector3
-  up: Vector3
+  lat: number; lon: number; altKm: number
+  world: GeometryVec3; forward: GeometryVec3; up: GeometryVec3
   inRange: boolean
 }
 
-/** Preallocate an `InterpolatedAircraft` target for zero-allocation per-frame track sampling. */
 export function createAircraftScratch(): InterpolatedAircraft {
-  return {
-    lat: 0,
-    lon: 0,
-    altKm: 0,
-    world: new Vector3(),
-    forward: new Vector3(0, 1, 0),
-    up: new Vector3(0, 0, 1),
-    inRange: false,
-  }
+  return { lat: 0, lon: 0, altKm: 0, world: new GeometryVec3(), forward: new GeometryVec3(0, 1, 0), up: new GeometryVec3(0, 0, 1), inRange: false }
 }
 
-const _w0 = new Vector3()
-const _w1 = new Vector3()
-
-/**
- * Zero-allocation interpolation of aircraft 3D world pose along `trackPts` at replay time `tRelS`.
- * Writes into `out` and returns `true` if `trackPts` has at least 2 points.
- */
-export function interpolateTrackAtInto(
-  trackPts: readonly TrackPoint[],
-  tRelS: number,
-  out: InterpolatedAircraft,
-  altBoostKm = 0,
-): boolean {
-  const n = trackPts.length
-  if (n < 2) return false
-
-  const tFirst = trackPts[0].t_rel_s
-  const tLast = trackPts[n - 1].t_rel_s
-  out.inRange = tRelS >= tFirst - 5 && tRelS <= tLast + 35
-
+/** Interpolate a signed track with short-arc longitude and physical altitude in km. */
+export function interpolateTrackAtInto(trackPts: readonly TrackPoint[], tRelS: number, out: InterpolatedAircraft, altBoostKm = 0): boolean {
+  if (trackPts.length < 2) return false
+  const first = trackPts[0], last = trackPts[trackPts.length - 1]
+  out.inRange = tRelS >= first.t_rel_s - 5 && tRelS <= last.t_rel_s + 35
   let seg = 0
-  if (tRelS <= tFirst) {
-    seg = 0
-  } else if (tRelS >= tLast) {
-    seg = n - 2
-  } else {
-    for (let i = 0; i < n - 1; i++) {
-      if (tRelS >= trackPts[i].t_rel_s && tRelS <= trackPts[i + 1].t_rel_s) {
-        seg = i
-        break
-      }
+  if (tRelS >= last.t_rel_s) seg = trackPts.length - 2
+  else if (tRelS > first.t_rel_s) {
+    for (let i = 0; i < trackPts.length - 1; i++) {
+      if (tRelS >= trackPts[i].t_rel_s && tRelS <= trackPts[i + 1].t_rel_s) { seg = i; break }
     }
   }
-
-  const p0 = trackPts[seg]
-  const p1 = trackPts[seg + 1]
+  const p0 = trackPts[seg], p1 = trackPts[seg + 1]
   const dt = p1.t_rel_s - p0.t_rel_s
-  const rawU = Math.abs(dt) < 1e-6 ? 0 : (tRelS - p0.t_rel_s) / dt
-  const u = clamp(rawU, -0.5, 1.8)
-
+  const u = clamp(Math.abs(dt) < 1e-6 ? 0 : (tRelS - p0.t_rel_s) / dt, -0.5, 1.8)
   out.lat = p0.lat + (p1.lat - p0.lat) * u
   out.lon = interpolateLongitude(p0.lon, p1.lon, u)
   out.altKm = Math.max(0.2, p0.alt_km + (p1.alt_km - p0.alt_km) * clamp(u, 0, 1))
   const radius = 1 + (out.altKm + altBoostKm) / EARTH_RADIUS_KM
-
-  latLonToWorld(out.lat, out.lon, radius, out.world)
-  latLonToWorld(p0.lat, p0.lon, radius, _w0)
-  latLonToWorld(p1.lat, p1.lon, radius, _w1)
+  out.world.copy(worldPoint(out.lat, out.lon, radius))
+  const w0 = worldPoint(p0.lat, p0.lon, radius), w1 = worldPoint(p1.lat, p1.lon, radius)
   out.up.copy(out.world).normalize()
-  out.forward.copy(_w1).sub(_w0)
+  out.forward.copy(w1).sub(w0)
   out.forward.addScaledVector(out.up, -out.forward.dot(out.up))
   if (out.forward.lengthSq() < 1e-12) out.forward.set(0, 1, 0)
   else out.forward.normalize()
-
   return true
 }
 
-/**
- * Interpolate aircraft 3D world pose along `trackPts` at replay time `tRelS`.
- * Uses bounded linear extrapolation past track ends so the cone apex moves smoothly while
- * outer carpet wings complete their sweep.
- */
-export function interpolateTrackAt(
-  trackPts: readonly TrackPoint[],
-  tRelS: number,
-  altBoostKm = 0,
-): InterpolatedAircraft | null {
+export function interpolateTrackAt(trackPts: readonly TrackPoint[], tRelS: number, altBoostKm = 0): InterpolatedAircraft | null {
   const out = createAircraftScratch()
   return interpolateTrackAtInto(trackPts, tRelS, out, altBoostKm) ? out : null
-}
-
-/**
- * Minimal faceted supersonic delta-wing geometry in local coordinates (+Z nose forward, +Y up, +X right).
- * Length = 1.0 unit (scaled to constant screen pixels each frame).
- */
-export function buildDeltaWingGeometry(): BufferGeometry {
-  const pos: number[] = []
-  const part: number[] = []
-
-  const pushTri = (a: [number, number, number], b: [number, number, number], c: [number, number, number], pId: number) => {
-    pos.push(...a, ...b, ...c)
-    part.push(pId, pId, pId)
-  }
-
-  // Sharp delta wings (part 0 = bone)
-  const nose: [number, number, number] = [0, 0, 0.56]
-  const tailL: [number, number, number] = [-0.1, 0, -0.44]
-  const tailR: [number, number, number] = [0.1, 0, -0.44]
-  const wingL: [number, number, number] = [-0.46, -0.02, -0.32]
-  const wingR: [number, number, number] = [0.46, -0.02, -0.32]
-  const spineMid: [number, number, number] = [0, 0.08, 0.05]
-  const spineTail: [number, number, number] = [0, 0.06, -0.44]
-  const finTop: [number, number, number] = [0, 0.24, -0.42]
-
-  // Port & starboard main delta planform
-  pushTri(nose, wingL, tailL, 0)
-  pushTri(nose, tailR, wingR, 0)
-
-  // Fuselage dorsal facets
-  pushTri(nose, tailL, spineMid, 0)
-  pushTri(nose, spineMid, tailR, 0)
-  pushTri(spineMid, tailL, spineTail, 0)
-  pushTri(spineMid, spineTail, tailR, 0)
-
-  // Vertical tail stabilizer
-  pushTri(spineMid, spineTail, finTop, 2)
-
-  // Signal-orange nose cone tip & afterburner exhaust accent (part 1)
-  const tip: [number, number, number] = [0, 0.005, 0.68]
-  const tipL: [number, number, number] = [-0.045, 0, 0.46]
-  const tipR: [number, number, number] = [0.045, 0, 0.46]
-  pushTri(tip, tipL, tipR, 1)
-
-  const exhTop: [number, number, number] = [0, 0.045, -0.45]
-  const exhL: [number, number, number] = [-0.05, -0.01, -0.45]
-  const exhR: [number, number, number] = [0.05, -0.01, -0.45]
-  pushTri(exhTop, exhL, exhR, 1)
-
-  const g = new BufferGeometry()
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
-  g.setAttribute('aPart', new BufferAttribute(new Float32Array(part), 1))
-  g.computeVertexNormals()
-  return g
 }

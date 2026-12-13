@@ -1,5 +1,5 @@
 /**
- * Three.js / Canvas color palette mirroring src/styles/tokens.css.
+ * Canvas color palette mirroring src/styles/tokens.css.
  * Adapted from watched.earth (https://github.com/dev-Armaan/satellites),
  * Copyright (c) 2026 Armaan Gupta, MIT License. See THIRD_PARTY_NOTICES.md.
  */

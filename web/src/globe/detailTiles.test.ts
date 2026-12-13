@@ -1,3 +1,4 @@
+import { chooseDemZoom } from './gl/imagery'
 import { expect, it, vi } from 'vitest'
 import { detailPlan, tileCache, tileUrl, type TilePlan } from './detailTiles'
 import { boomSettlePose, minRangeFor, NO_INSETS } from './framing'
@@ -51,4 +52,34 @@ it('reuses successful tiles and never caches an error response', async () => {
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it('limits complete response bodies across simultaneous mosaics to four', async () => {
+  const read = tileCache(12)
+  let active = 0, peak = 0
+  vi.stubGlobal('fetch', async () => {
+    peak = Math.max(peak, ++active)
+    return {
+      ok: true, headers: new Headers({ 'Content-Type': 'image/jpeg' }),
+      async blob() {
+        await new Promise(resolve => setTimeout(resolve, 5))
+        active--
+        return new Blob()
+      },
+    }
+  })
+  try {
+    const signal = new AbortController().signal
+    await Promise.all(Array.from({ length: 12 }, (_, i) => read(String(i), signal)))
+    expect(peak).toBe(4)
+    expect(active).toBe(0)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('reaches the roughly 30 m Terrarium level on close Arizona zooms', () => {
+  const plan = detailPlan(32.22, -110.97, .018, false)!
+  expect(plan.span).toBe(.0625)
+  expect(chooseDemZoom(plan)).toBe(12)
 })

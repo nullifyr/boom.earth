@@ -53,8 +53,10 @@ export function AboutOverlay() {
           </p>
           <p className={s.p}>
             The browser checks known places and coordinates locally. An unmatched search goes to Photon on submission.
-            Browser location is opt-in. When you zoom, NASA GIBS receives a whole-degree map center. Terrascope receives
-            the bounds of standard map tiles, down to one eighth of a degree. Neither receives your address.
+            Browser location is opt-in. The globe is an illustrative, dated model rather than real-time imagery.
+            Aligned Sentinel-2 context tiles come from Terrascope, and Terrarium elevation tiles come from AWS Terrain
+            Tiles via <code>s3.amazonaws.com</code>. Those requests use standard tile bounds only; no address leaves
+            the browser. Bundled NASA-derived textures and the night-light detail are visual context, not live sensing.
             Share links identify an event revision and omit your search.
           </p>
         </section>
@@ -96,7 +98,7 @@ export function AboutOverlay() {
           <Rule index="04">CREDITS &amp; LICENSES</Rule>
           <ul className={s.credits}>
             <li>
-              <strong>3D Globe Engine &amp; Design System:</strong> Adapted from{' '}
+              <strong>WebGL2 globe by LANScapes.</strong> Interface adapted from{' '}
               <a href="https://github.com/dev-Armaan/satellites" target="_blank" rel="noreferrer">
                 dev-Armaan/satellites
               </a>{' '}
@@ -104,7 +106,7 @@ export function AboutOverlay() {
               notice.
             </li>
             <li>
-              <strong>Earth Textures:</strong> Earth day, night, cloud, and elevation/ocean maps ©{' '}
+              <strong>Earth Textures:</strong> NASA-derived Earth day, night, cloud, and elevation/ocean maps ©{' '}
               <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">
                 Solar System Scope
               </a>
@@ -112,27 +114,31 @@ export function AboutOverlay() {
               <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
                 CC BY 4.0
               </a>
-              ; resized, re-encoded to progressive WebP, and channel-repacked for this project.
+              . Resized and repacked as AVIF and WebP.
             </li>
             <li>
-              <strong>Regional Context Imagery:</strong> 500 m Blue Marble Next Generation regional patches via NASA
-              EOSDIS{' '}
-              <a href="https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" target="_blank" rel="noreferrer">
-                Global Imagery Browse Services (GIBS)
-              </a>
-              , public domain.
+              <strong>Regional context imagery:</strong> aligned Sentinel-2 true-colour tiles from{' '}
+              <a href="https://terrascope.be/" target="_blank" rel="noreferrer">Terrascope</a>. They are dated
+              visual context and do not represent conditions at the time of a detection.
             </li>
             <li>
-              <strong>Close-up imagery</strong> · <a href="https://esa-worldcover.org/en/data-access" target="_blank" rel="noreferrer">
+              <strong>Elevation:</strong> Terrarium tiles from{' '}
+              <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noreferrer">AWS Terrain Tiles</a>{' '}
+              via <code>s3.amazonaws.com</code>. Mapzen receives no address. The browser requests standard tiles.{' '}
+              <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noreferrer">Terrain credits</a>.
+              Coastlines from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>.
+            </li>
+            <li>
+              <strong>Close-up imagery:</strong>{' '}<a href="https://esa-worldcover.org/en/data-access" target="_blank" rel="noreferrer">
                 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
-              </a>. The globe shades this composite for daylight and night. It predates the events.
+              </a>. The globe shades this composite for daylight and night, with static night-light detail for legibility. It predates the events.
             </li>
             <li>
               <strong>Typography:</strong> Instrument Sans Variable, Instrument Serif, and Martian Mono Variable —
               self-hosted under the SIL Open Font License 1.1 via <code>@fontsource</code>.
             </li>
             <li>
-              <strong>Starfield:</strong> Hipparcos bright star catalog (V ≤ 5.2) via <code>d3-celestial</code>{' '}
+              <strong>Starfield:</strong> Hipparcos bright star catalog (V ≤ 4.6) via <code>d3-celestial</code>{' '}
               (Copyright © 2015 Olaf Frohn, BSD-3-Clause).
             </li>
             <li>

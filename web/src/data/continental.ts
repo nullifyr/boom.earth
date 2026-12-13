@@ -1,7 +1,7 @@
-import tzLookup from '@photostructure/tz-lookup'
 import { haversineKm } from '@/lib/geo'
 import type { NamedPlace } from './places'
 import type { CatalogEventSummary } from './types'
+import { cachedTimezone, loadTimezoneLookup } from './timezone'
 import { parseSurvey, validateSurvey, type SurveyDay, type SurveyIndex } from './validation'
 
 export { parseSurvey, validateSurvey }
@@ -46,5 +46,12 @@ export function coordinates(e: Pick<CatalogEventSummary, 'anchor_lat' | 'anchor_
   )
 }
 export function atAnchor(e: CatalogEventSummary, place: NamedPlace) {
-  return e.region === 'na' && place.id === 'all' ? tzLookup(e.anchor_lat, e.anchor_lon) : place.tz
+  return e.region === 'na' && place.id === 'all'
+    ? cachedTimezone(e.anchor_lat, e.anchor_lon, place.tz)
+    : place.tz
+}
+
+/** The HUD and event list resolve anchors synchronously once a survey opens. */
+export async function primeAnchorTimezones(events: readonly CatalogEventSummary[]) {
+  if (events.some(event => event.region === 'na')) await loadTimezoneLookup()
 }

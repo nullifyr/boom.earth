@@ -14,7 +14,15 @@
 .brandBtn {
   display: inline-flex;
   align-items: center;
+  padding: 4px;
+  margin: -4px;
   pointer-events: auto;
+  transition: opacity var(--d-hover) var(--ease-out), transform var(--d-hover) var(--ease-out);
+}
+
+.brandBtn:hover {
+  opacity: 0.86;
+  transform: translateY(-1px);
 }
 
 .links {
@@ -46,6 +54,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  letter-spacing: 0.04em;
   color: var(--bone);
 }
 
@@ -53,6 +62,7 @@
   margin-top: 6px;
   color: var(--bone);
   font-size: var(--fs-meta);
+  letter-spacing: 0.05em;
 }
 
 .dim {

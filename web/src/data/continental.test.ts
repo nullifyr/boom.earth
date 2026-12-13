@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chooseSurvey, continent, inNorthAmerica, parseSurvey, usesContinentalSurvey } from './continental'
+import { atAnchor, primeAnchorTimezones, chooseSurvey, continent, inNorthAmerica, parseSurvey, usesContinentalSurvey } from './continental'
 import { parseWeek } from './week'
 
 const date = '2026-11-05'
@@ -61,5 +61,11 @@ describe('North American observations', () => {
       expect(() =>
         parseWeek(JSON.stringify({ ...packet, days: [{ ...day, survey: { ...day.survey, ...change } }] })),
       ).toThrow()
+  })
+
+  it('resolves an NA anchor lazily and keeps the synchronous renderer API cached', async () => {
+    const event = { region: 'na', anchor_lat: 21.31, anchor_lon: -157.86 } as Parameters<typeof atAnchor>[0]
+    await primeAnchorTimezones([event])
+    expect(atAnchor(event, continent)).toBe('Pacific/Honolulu')
   })
 })

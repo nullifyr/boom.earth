@@ -5,12 +5,21 @@
  * Adapted from watched.earth (https://github.com/dev-Armaan/satellites),
  * Copyright (c) 2026 Armaan Gupta, MIT License. See THIRD_PARTY_NOTICES.md.
  */
-import { PerspectiveCamera, Vector3 } from 'three'
-import { clamp, DEG, EARTH_RADIUS_KM, RAD } from '@/lib/geo'
 import { isStacked } from '@/lib/layout'
 import type { UiInsets } from '@/state/store'
-import { applyPoseToCamera, createPose, makePose, type PoseSpec } from './cameraMath'
-import type { TextureLevel } from './runtime'
+import { clamp, computeOrbitCamera, DEG, EARTH_RADIUS_KM, projectWorld, RAD, type Vec3, worldToLatLon } from './gl/math'
+export interface PoseSpec {
+  lat: number
+  lon: number
+  headingDeg?: number
+  range: number
+  tilt?: number
+  r?: number
+  shiftX?: number
+  shiftY?: number
+}
+
+export type TextureLevel = '1k' | '2k' | '4k' | '8k'
 
 export interface Viewport {
   width: number
@@ -118,12 +127,15 @@ export function trReadoutBox(vp: Viewport, margin = 0) {
   return { x0: vp.width - 320 - margin, x1: vp.width - 16 + margin, y0: 16 - margin, y1: 80 + margin }
 }
 
-const _cam = new PerspectiveCamera()
-const _pose = createPose()
-const _c = new Vector3()
-const _u = new Vector3()
-const _w = new Vector3()
-const _p = new Vector3()
+const _eye: Vec3 = [0, 0, 0]
+const _target: Vec3 = [0, 0, 0]
+const _view = new Float32Array(16)
+const _proj = new Float32Array(16)
+const _vp = new Float32Array(16)
+const _c: Vec3 = [0, 0, 0]
+const _u: Vec3 = [0, 0, 0]
+const _w: Vec3 = [0, 0, 0]
+const _p: Vec3 = [0, 0, 0]
 
 export function limbCrossesBox(
   vp: Viewport,
@@ -131,22 +143,42 @@ export function limbCrossesBox(
   box: { x0: number; x1: number; y0: number; y1: number },
   n = 180,
 ): boolean {
-  applyPoseToCamera(makePose(spec, _pose), _cam, vp, fovFor(vp))
-  const d = _cam.position.length()
+  computeOrbitCamera(
+    spec.lat,
+    spec.lon,
+    Math.max(0.002, spec.range) * EARTH_RADIUS_KM,
+    (spec.tilt ?? 0) * RAD,
+    spec.headingDeg ?? 0,
+    vp.width / Math.max(1, vp.height),
+    fovFor(vp),
+    spec.shiftX ?? 0,
+    _eye,
+    _target,
+    _view,
+    _proj,
+    _vp,
+  )
+  const d = Math.hypot(_eye[0], _eye[1], _eye[2])
   if (d <= 1.001) return false
-  _c.copy(_cam.position).normalize()
+  _c[0] = _eye[0] / d; _c[1] = _eye[1] / d; _c[2] = _eye[2] / d
   const rad = Math.sqrt(Math.max(0, 1 - 1 / (d * d)))
-  _u.set(0, 1, 0).cross(_c)
-  if (_u.lengthSq() < 1e-9) _u.set(1, 0, 0).cross(_c)
-  _u.normalize()
-  _w.copy(_c).cross(_u)
-  _c.multiplyScalar(1 / d)
+  _u[0] = -_c[2]; _u[1] = 0; _u[2] = _c[0]
+  if (Math.hypot(_u[0], _u[1], _u[2]) < 1e-9) { _u[0] = -_c[2]; _u[1] = _c[0]; _u[2] = 0 }
+  const ul = Math.hypot(_u[0], _u[1], _u[2]) || 1
+  _u[0] /= ul; _u[1] /= ul; _u[2] /= ul
+  _w[0] = _c[1] * _u[2] - _c[2] * _u[1]
+  _w[1] = _c[2] * _u[0] - _c[0] * _u[2]
+  _w[2] = _c[0] * _u[1] - _c[1] * _u[0]
+  _c[0] /= d; _c[1] /= d; _c[2] /= d
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 2 * Math.PI
-    _p.copy(_c).addScaledVector(_u, rad * Math.cos(a)).addScaledVector(_w, rad * Math.sin(a)).project(_cam)
-    if (_p.z <= -1 || _p.z >= 1) continue
-    const x = ((_p.x + 1) / 2) * vp.width
-    const y = ((1 - _p.y) / 2) * vp.height
+    _p[0] = _c[0] + _u[0] * rad * Math.cos(a) + _w[0] * rad * Math.sin(a)
+    _p[1] = _c[1] + _u[1] * rad * Math.cos(a) + _w[1] * rad * Math.sin(a)
+    _p[2] = _c[2] + _u[2] * rad * Math.cos(a) + _w[2] * rad * Math.sin(a)
+    projectWorld(_vp, _p, _p)
+    if (_p[2] <= -1 || _p[2] >= 1) continue
+    const x = ((_p[0] + 1) / 2) * vp.width
+    const y = ((1 - _p[1]) / 2) * vp.height
     if (x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1) return true
   }
   return false
@@ -204,8 +236,16 @@ export const CHASE_TILT = { desktop: 52 * DEG, stacked: 46 * DEG } as const
 export const SWEEP_TILT = { desktop: 40 * DEG, stacked: 36 * DEG } as const
 export const SETTLE_TILT = 20 * DEG
 
-const _s = new Vector3()
-const _m = new Vector3()
+const _s: Vec3 = [0, 0, 0]
+const _m: Vec3 = [0, 0, 0]
+
+type WorldLike = readonly number[] | { x: number; y: number; z: number }
+
+function worldComponent(v: WorldLike, i: 0 | 1 | 2): number {
+  if (typeof (v as { x?: number }).x !== 'number') return (v as readonly number[])[i] ?? 0
+  const point = v as { x: number; y: number; z: number }
+  return i === 0 ? point.x : i === 1 ? point.y : point.z
+}
 
 /**
  * Boom Chase pose: oblique 52° (46° phone) north-up framing the moving aircraft and first carpet row
@@ -214,7 +254,7 @@ const _m = new Vector3()
 export function boomChasePose(
   vp: Viewport,
   insets: Insets,
-  craftWorld: Vector3,
+  craftWorld: WorldLike,
   carpetStart: { lat: number; lon: number },
   minRange = 0,
 ): PoseSpec {
@@ -223,14 +263,17 @@ export function boomChasePose(
   const la = carpetStart.lat * DEG
   const lo = carpetStart.lon * DEG
   const c = Math.cos(la)
-  _s.set(c * Math.cos(lo), Math.sin(la), -c * Math.sin(lo))
-  _m.copy(_s).add(craftWorld).multiplyScalar(0.5)
-  const dKm = Math.max(120, _s.distanceTo(craftWorld) * EARTH_RADIUS_KM)
+  _s[0] = c * Math.cos(lo); _s[1] = Math.sin(la); _s[2] = -c * Math.sin(lo)
+  _m[0] = (_s[0] + worldComponent(craftWorld, 0)) * 0.5
+  _m[1] = (_s[1] + worldComponent(craftWorld, 1)) * 0.5
+  _m[2] = (_s[2] + worldComponent(craftWorld, 2)) * 0.5
+  const dKm = Math.max(120, Math.hypot(_s[0] - worldComponent(craftWorld, 0), _s[1] - worldComponent(craftWorld, 1), _s[2] - worldComponent(craftWorld, 2)) * EARTH_RADIUS_KM)
   const range = Math.max(clamp(rangeForGroundKm(vp, f, dKm / 0.6), 0.04, 0.45), minRange)
-  const r = _m.length() || 1
+  const r = Math.hypot(_m[0], _m[1], _m[2]) || 1
+  const mid = worldToLatLon(_m)
   return {
-    lat: Math.asin(clamp(_m.y / r, -1, 1)) * RAD,
-    lon: Math.atan2(-_m.z, _m.x) * RAD,
+    lat: mid.lat,
+    lon: mid.lon,
     r,
     headingDeg: 0,
     range,

@@ -30,18 +30,50 @@ function snapshot(): Plugin {
   }
 }
 
-export default defineConfig({
-  // Remove this scoped adapter once Fiber constructs a Timer itself.
-  plugins: [react(), snapshot(), {
-    name: 'fiber-timer',
-    enforce: 'pre',
-    resolveId(id, importer) {
-      if (id === 'three' && importer?.includes('/@react-three/fiber/dist/')) {
-        return path.resolve(import.meta.dirname, 'src/lib/fiberThree.ts')
-      }
+// Quantized catalog entries (RA, declination, magnitude, B−V) and
+// Natural Earth arcs (longitude/latitude deltas) stay outside the JS bundle.
+function cartography(): Plugin {
+  const read = (name: string) => JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'visuals', name + '.json'), 'utf8'))
+  const stars: number[][] = read('stars')
+  const sky = Buffer.alloc(stars.length * 6)
+  stars.forEach(([ra, dec, mag, bv], i) => {
+    sky.writeUInt16LE(ra, i * 6)
+    sky.writeInt16LE(dec, i * 6 + 2)
+    sky.writeUInt8(mag, i * 6 + 4)
+    sky.writeUInt8(bv, i * 6 + 5)
+  })
+  const arcs: number[][][] = read('coast')
+  const count = arcs.reduce((n, [x]) => n + x.length, 0)
+  const coast = Buffer.alloc(8 + arcs.length * 2 + count * 4)
+  coast.writeUInt32LE(arcs.length)
+  coast.writeUInt32LE(count, 4)
+  let offset = 8 + arcs.length * 2
+  arcs.forEach(([x, y], i) => {
+    if (x.length !== y.length) throw Error('Invalid coastline')
+    coast.writeUInt16LE(x.length, 8 + 2 * i)
+    x.forEach((dx, j) => {
+      coast.writeInt16LE(dx, offset)
+      coast.writeInt16LE(y[j], offset + count * 2)
+      offset += 2
+    })
+  })
+  const assets = { 'data/stars.bin': sky, 'data/coast.bin': coast }
+  return {
+    name: 'cartography',
+    generateBundle() {
+      for (const [fileName, source] of Object.entries(assets)) this.emitFile({ type: 'asset', fileName, source })
     },
-  }],
-  optimizeDeps: { exclude: ['@react-three/fiber'] },
+    configureServer(server) {
+      for (const [url, bytes] of Object.entries(assets)) server.middlewares.use('/' + url, (_, res) => {
+        res.setHeader('Content-Type', 'application/octet-stream')
+        res.end(bytes)
+      })
+    },
+  }
+}
+
+export default defineConfig({
+  plugins: [react(), snapshot(), cartography()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
@@ -58,9 +90,6 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ },
-            { name: 'postprocessing', test: /[\\/]node_modules[\\/]postprocessing[\\/]/ },
-            { name: 'r3f', test: /[\\/]node_modules[\\/]@react-three[\\/]/ },
             { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
           ],
         },

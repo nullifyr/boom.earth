@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { localInstants, locationPoint } from './local'
+import { localInstants, locationPointAsync } from './local'
 import { phase } from '@/ui/results/Progress'
 import { parseHead, type Progress } from './feed'
 
 describe('place and civil time',()=>{
-  it('uses the selected point rather than the computer time zone',()=>{
-    expect(locationPoint(32.22,-110.97).tz).toBe('America/Phoenix')
-    expect(locationPoint(32.62,-115.45).tz).toBe('America/Tijuana')
+  it('uses the selected point rather than the computer time zone',async()=>{
+    expect((await locationPointAsync(32.22,-110.97)).tz).toBe('America/Phoenix')
+    await expect(locationPointAsync(32.62,-115.45).then(p=>p.tz)).resolves.toBe('America/Tijuana')
+    await expect(locationPointAsync(21.31,-157.86).then(p=>p.tz)).resolves.toBe('Pacific/Honolulu')
     expect(localInstants('2026-11-29T00:01','America/Phoenix')).toEqual([Date.parse('2026-11-29T07:01:00Z')])
   })
   it('resolves ambiguous and nonexistent local times explicitly',()=>{

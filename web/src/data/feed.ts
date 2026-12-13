@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { useApp } from '@/state/store'
 import { adaptWeek } from './week'
 import { baseDigest, loadSnapshot, readBounded, verifiedAsset, type Snapshot } from './snapshot'
-import { chooseSurvey, continent, parseSurvey, usesContinentalSurvey, type SurveyIndex } from './continental'
+import { chooseSurvey, continent, parseSurvey, primeAnchorTimezones, usesContinentalSurvey, type SurveyIndex } from './continental'
 import type { NamedPlace } from './places'
 import { parseHead, type Head } from './validation'
 
@@ -127,6 +127,8 @@ export async function openOriginal(digest:string,id:string) {
     const packet=digest===source?.digest?source:await loadSnapshot(digest,root)
     if(!packet.entries.has(id)) throw Error('Unknown event')
     if(token!==generation) return
+    if (packet.week.region === 'na') await primeAnchorTimezones(packet.catalog.events)
+    if(token!==generation) return
     install(packet)
     if(packet.week.region==='na') useApp.getState().selectPlace(continent)
     await useApp.getState().openEvent(id)
@@ -239,6 +241,8 @@ export async function browseContinent(place=continent,day?:string) {
     if(sample.first!==entry.first||sample.through!==entry.through||sample.reporting!==entry.reporting||
        sample.pressure!==entry.pressure||found.catalog.events.length!==entry.events) throw Error('Survey summary differs from observations.')
     useFeed.setState({survey,surveyDigest:key,newer:[],retired:false})
+    await primeAnchorTimezones(found.catalog.events)
+    if(token!==generation) return
     install(found)
     useApp.getState().selectPlace({...place,region:'na'})
   } catch(e) {

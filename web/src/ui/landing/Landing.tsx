@@ -10,7 +10,7 @@ import { DataCredit } from '@/ui/system/DataCredit'
  * and ResizeObserver-measured insets so the orbital North America globe frames cleanly beside the column.
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { matchPlaceQuery, PRESET_PLACES, timeZoneForRegion } from '@/data/places'
+import { matchPlaceQuery, PRESET_PLACES, resolvePlaceTimeZone, timeZoneForRegion } from '@/data/places'
 import { compassLabel } from '@/lib/geo'
 import { isStacked } from '@/lib/layout'
 import { fmtLocalClock, fmtLocalDayShort } from '@/lib/time'
@@ -62,29 +62,56 @@ export function Landing() {
   const [when,setWhen]=useState('')
   const timeInput = useRef<HTMLInputElement>(null)
   // A continent has no single civil time. Prefer a recognized place, otherwise name the browser zone.
-  const surveyZone = matchPlaceQuery(query)?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  const surveyPlace = matchPlaceQuery(query)
+  const [pinZone, setPinZone] = useState<{query: string; tz: string} | null>(null)
+  const needsZone = Boolean(when && surveyPlace?.id === 'point')
+  useEffect(() => {
+    if (!needsZone) return
+    const point = matchPlaceQuery(query)
+    if (!point) return
+    let current = true
+    void resolvePlaceTimeZone(point).then(
+      p => { if (current) setPinZone({query, tz:p.tz}) },
+      () => { if (current) setPinZone({query, tz:''}) },
+    )
+    return () => { current = false }
+  }, [needsZone, query])
+  const surveyZone = needsZone ? (pinZone?.query === query ? pinZone.tz : null)
+    : surveyPlace?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   const [message,setMessage]=useState('')
   const [options,setOptions]=useState<NamedPlace[]>([])
   const [ambiguous,setAmbiguous]=useState<{place:NamedPlace;times:number[]}|null>(null)
   const attempt=useRef<AbortController|null>(null)
-  useEffect(()=>()=>attempt.current?.abort(),[])
+  const selection=useRef(0)
+  useEffect(()=>()=>{ selection.current++; attempt.current?.abort() },[])
   function reset() {
+    selection.current++
     attempt.current?.abort()
     setOptions([]); setMessage(''); setAmbiguous(null)
     useFeed.setState({error:''})
   }
-  function choose(place:NamedPlace, fixed?:number) {
-    reset()
+  async function choose(place:NamedPlace, fixed?:number) {
+    const token=++selection.current
+    attempt.current?.abort()
+    setOptions([]); setMessage(''); setAmbiguous(null)
+    let resolved: NamedPlace
+    try {
+      resolved=await resolvePlaceTimeZone(place)
+    } catch {
+      if (token===selection.current) setMessage('That location’s timezone is unavailable. Try again.')
+      return
+    }
+    if (token!==selection.current) return
     if (timeInput.current && !timeInput.current.validity.valid)
       return setMessage('Enter a valid local date and time or clear the time field.')
-    const times=when?localInstants(when,place.tz):[Date.now()]
-    if (times.length===0) return setMessage('That time does not exist in '+place.tz+'. Choose another time.')
-    if (times.length>1 && fixed==null) return setAmbiguous({place,times})
+    const times=when?localInstants(when,resolved.tz):[Date.now()]
+    if (times.length===0) return setMessage('That time does not exist in '+resolved.tz+'. Choose another time.')
+    if (times.length>1 && fixed==null) return setAmbiguous({place:resolved,times})
     setSearchText('')
-    const requested = place.id === 'all' && !when ? undefined : fixed ?? times[0]
-    if (place.region === 'na' && place.id === 'all')
-      void browseContinent({...continent, tz: place.tz, when:requested})
-    else void search({...place,when:requested})
+    const requested = resolved.id === 'all' && !when ? undefined : fixed ?? times[0]
+    if (resolved.region === 'na' && resolved.id === 'all')
+      void browseContinent({...continent, tz: resolved.tz, when:requested})
+    else void search({...resolved,when:requested})
   }
   async function lookup(gps:boolean) {
     reset()
@@ -160,7 +187,7 @@ export function Landing() {
             <button type="button" onClick={()=>void lookup(true)}>Use my location</button>
           </div>
           <div className={s.note}>
-            Enter local time at the place. {na && when && <>North America uses {surveyZone}. </>}You can also tap the globe. Unmatched text goes to Photon on submit.
+            Enter local time at the place. {na && when && <>{surveyZone === null ? 'Checking local time… ' : surveyZone ? `North America uses ${surveyZone}. ` : 'Timezone unavailable. '}</>}You can also tap the globe. Unmatched text goes to Photon on submit.
             {' '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
           </div>
           {(message||feedError) && <p className={s.feedback} role="status">{message||feedError}</p>}
@@ -173,7 +200,7 @@ export function Landing() {
           <div className={s.chipsWrap}>
             <Label>JUMP TO PLACE OR REGION</Label>
             <div className={s.chips}>
-              {na && <button type="button" className={s.chip} onClick={()=>choose({...continent, tz:surveyZone})}>North America</button>}
+              {na && <button type="button" className={s.chip} disabled={!surveyZone} onClick={()=>surveyZone && choose({...continent, tz:surveyZone})}>North America</button>}
               {PRESET_PLACES.map((p) => (
                 <button
                   key={p.id}

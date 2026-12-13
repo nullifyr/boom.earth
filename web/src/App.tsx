@@ -25,7 +25,7 @@ export function App() {
     void boot()
   }, [boot])
 
-  // Glide centered boot wordmark onto the HUD wordmark once globe has rendered 3 real frames
+  // Glide centered boot wordmark onto the HUD wordmark after the first globe frame
   useEffect(() => {
     if (globeReady) {
       const raf = requestAnimationFrame(() => exitBootCurtain())

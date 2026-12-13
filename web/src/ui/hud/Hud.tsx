@@ -68,7 +68,8 @@ export function Hud() {
   const backToLanding = useApp((st) => st.backToLanding)
 
   const panelDocked = view !== 'landing'
-  const sunStr = fmtSun(subsolarPoint(now))
+  const { eventEpochMs, relS } = replayClock.state
+  const sunStr = fmtSun(subsolarPoint(eventEpochMs === null ? now : eventEpochMs + relS * 1000))
   const boomCount = catalog
     ? catalog.events.filter((e) => !e.groupedUnder && isCandidate(e)).length
     : 0

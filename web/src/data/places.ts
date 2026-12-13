@@ -1,4 +1,4 @@
-import tzLookup from '@photostructure/tz-lookup'
+import { cachedTimezone, timezoneForCoordinates } from './timezone'
 /**
  * Named quick-filter places with IANA time zones (supports Tucson/AZ and continental expansion).
  */
@@ -83,10 +83,20 @@ export function matchPlaceQuery(raw: string): NamedPlace | null {
         region: 'all',
         lat,
         lon,
-        tz: tzLookup(lat, lon),
+        // Coordinate searches resolve this value through resolvePlaceTimeZone
+        // before they interpret a local wall time. Keep the sync API usable for
+        // renderers that only need the point immediately.
+        tz: cachedTimezone(lat, lon, 'America/Phoenix'),
         radiusKm: 160,
       }
     }
   }
   return null
+}
+
+/** Resolve a coordinate place before using its local wall-clock fields. */
+export async function resolvePlaceTimeZone(place: NamedPlace): Promise<NamedPlace> {
+  if (place.id !== 'point' && place.id !== 'area') return place
+  const tz = await timezoneForCoordinates(place.lat, place.lon)
+  return tz === place.tz ? place : { ...place, tz }
 }

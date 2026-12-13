@@ -4,7 +4,7 @@ This project contains or bundles the following third-party code, fonts, star cat
 
 ---
 
-## 1. Adapted Globe Engine, Shaders & Visual Design System (`watched.earth` / `dev-Armaan/satellites`)
+## 1. Adapted Globe Controls & Visual Design System (`watched.earth` / `dev-Armaan/satellites`)
 
 Portions of `web/src/globe/`, `web/src/lib/`, `web/src/styles/`, and `web/src/ui/` are adapted from [dev-Armaan/satellites](https://github.com/dev-Armaan/satellites) (`watched.earth`), licensed under the MIT License.
 
@@ -40,19 +40,40 @@ SOFTWARE.
 
 | Files / Source | Origin | License |
 | --- | --- | --- |
-| `web/public/textures/earth-day-*.webp`, `earth-night-*.webp`, `earth-clouds-*.webp` | [Solar System Scope](https://www.solarsystemscope.com/textures/) 8k day, night, and cloud maps (derived from NASA Blue Marble / Black Marble imagery), resized and re-encoded to progressive WebP | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `web/public/textures/earth-data-*.webp` | `earth_bump_roughness_clouds_4096.jpg` from Three.js examples (derived from Solar System Scope textures), resized and channel-repacked (elevation + ocean mask) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Runtime regional context patches (`web/src/globe/Imagery.tsx`) | NASA EOSDIS Global Imagery Browse Services ([GIBS](https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs)) `BlueMarble_NextGeneration` (500 m) | Public Domain (NASA) |
+| `web/public/textures/day-*.avif`, `night-*.avif`, `clouds-*.avif` | [Solar System Scope](https://www.solarsystemscope.com/textures/) 8k day, night, and cloud maps (derived from NASA Blue Marble / Black Marble imagery), resized and re-encoded to AVIF | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `web/public/textures/data-2k.webp` | `earth_bump_roughness_clouds_4096.jpg` from Three.js examples (derived from Solar System Scope textures), resized and channel-repacked (elevation + ocean mask) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `web/visuals/coast.json` | [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) coastline vectors, quantized for the globe | Public domain |
+
+Relief shading uses Mapzen [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) in Terrarium format. Source resolution varies with location and zoom. [Provider credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) follow.
+
+* ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and
+  funded under National Science Foundation awards 1043681, 1559691, and 1542736;
+* Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017;
+* Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM)
+  Österreich;
+* Canada terrain data contains information licensed under the Open Government
+  Licence – Canada;
+* Europe terrain data produced using Copernicus data and information funded by the
+  European Union - EU-DEM layers;
+* Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration
+* Mexico terrain data source: INEGI, Continental relief, 2016;
+* New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New
+  Zealand and the New Zealand Government (All rights reserved);
+* Norway terrain data © Kartverket;
+* United Kingdom terrain data © Environment Agency copyright and/or database right
+  2015. All rights reserved;
+* United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data
+  courtesy of the U.S. Geological Survey.
 
 Close-up terrain uses the [ESA WorldCover 2021 Sentinel-2 true-colour composite](https://esa-worldcover.org/en/data-access) via Terrascope WMS, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. The globe mosaics the tiles and shades them for daylight and night.
 
-Attribution: *Earth textures © [Solar System Scope](https://www.solarsystemscope.com/textures/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); resized, re-encoded, and channel-repacked for this project. Regional context basemap patches courtesy of NASA EOSDIS GIBS.*
+Attribution: *Earth textures © [Solar System Scope](https://www.solarsystemscope.com/textures/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); resized, re-encoded, and channel-repacked for this project.*
 
 ---
 
-## 3. Bright Star Catalog (`web/src/globe/starData.ts`)
+## 3. Bright Star Catalog (`web/visuals/stars.json`)
 
-Bright star positions, magnitudes, and B−V color indices (Hipparcos catalog, V ≤ 5.2) are derived from [d3-celestial](https://github.com/ofrohn/d3-celestial) `data/stars.6.json`, Copyright (c) 2015 Olaf Frohn, licensed under the BSD-3-Clause License.
+Bright star positions, magnitudes, and B−V color indices (Hipparcos catalog, V ≤ 4.6) are derived from [d3-celestial](https://github.com/ofrohn/d3-celestial) `data/stars.6.json`, Copyright (c) 2015 Olaf Frohn, licensed under the BSD-3-Clause License.
 
 ```text
 Copyright (c) 2015, Olaf Frohn

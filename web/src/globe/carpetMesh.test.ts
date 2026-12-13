@@ -1,9 +1,9 @@
+import { aircraftVertices } from './gl/geometry'
 import { describe, expect, it } from 'vitest'
 import { buildSyntheticMachCarpet, getDemoStore } from '@/data/demoFixture'
 import { EARTH_RADIUS_KM } from '@/lib/geo'
 import {
   buildCarpetMeshData,
-  buildDeltaWingGeometry,
   buildHypotheticalTrackPoints,
   buildSecondaryCarpetEdges,
   CARPET_LIFT,
@@ -111,18 +111,14 @@ describe('Sonic boom hyperbolic carpet geometry & Mach cone extraction', () => {
   })
 
   it('builds valid faceted delta-wing geometry with finite normals and part tags', () => {
-    const geo = buildDeltaWingGeometry()
-    const pos = geo.getAttribute('position')
-    const norm = geo.getAttribute('normal')
-    const part = geo.getAttribute('aPart')
-    expect(pos.count).toBeGreaterThanOrEqual(24)
-    expect(norm.count).toBe(pos.count)
-    expect(part.count).toBe(pos.count)
-    for (let i = 0; i < pos.count * 3; i++) {
-      expect(Number.isFinite((pos.array as Float32Array)[i])).toBe(true)
-      expect(Number.isFinite((norm.array as Float32Array)[i])).toBe(true)
+    const vertices = aircraftVertices()
+    expect(vertices.length % 21).toBe(0)
+    expect(vertices.length / 7).toBeGreaterThanOrEqual(24)
+    expect(vertices.every(Number.isFinite)).toBe(true)
+    for (let i = 0; i < vertices.length; i += 7) {
+      expect(Math.hypot(vertices[i+3], vertices[i+4], vertices[i+5])).toBeCloseTo(1)
+      expect([0, 1, 2]).toContain(vertices[i+6])
     }
-    geo.dispose()
   })
 
   it('zero-allocation *Into helpers match allocating helpers and reuse buffers cleanly', () => {

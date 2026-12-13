@@ -9,9 +9,8 @@
  */
 import { useEffect, useRef } from 'react'
 import { useApp } from '@/state/store'
-import { AIRCRAFT_ANCHOR_ID } from './BoomCarpetOverlay'
-import { PLACE_ANCHOR_ID } from './PlaceMarker'
-import { STATION_HOVER_ANCHOR_ID } from './SensorField'
+import { AIRCRAFT_ANCHOR_ID } from './runtime'
+import { PLACE_ANCHOR_ID, STATION_HOVER_ANCHOR_ID } from './gl/sensors'
 import type { Anchor, GlobeRuntime } from './runtime'
 import s from './GlobeCanvas.module.css'
 
@@ -135,11 +134,20 @@ export function GlobeOverlay({ runtime }: { runtime: GlobeRuntime }) {
         }
       }
 
+      // On a phone the wavefront, aircraft and replay clock share the
+      // top of the map. Keep the compact label across from SUN / ALT.
+      const compact = w - rightInset < 510
+      const mapBottom = h - st.uiInsets.bottom
+      const craftLabel = compact && aircraft
+        ? { ...aircraft, x: 118, y: mapBottom - 16,
+            visible: aircraft.visible && aircraft.x > 0 && aircraft.x < w &&
+              aircraft.y > topInset && aircraft.y < mapBottom && mapBottom > topInset + 90 }
+        : aircraft
       applyCallout(
         craftRef.current,
         craftTitle.current,
         craftMeta.current,
-        runtime.anchors.get(AIRCRAFT_ANCHOR_ID),
+        craftLabel,
         w,
         h,
         rightInset,
@@ -174,7 +182,7 @@ export function GlobeOverlay({ runtime }: { runtime: GlobeRuntime }) {
       </div>
 
       {/* Live supersonic aircraft callout */}
-      <div ref={craftRef} className={`${s.anchor} ${s.callout}`} style={{ opacity: 0 }}>
+      <div ref={craftRef} className={`${s.anchor} ${s.callout} ${s.craft}`} style={{ opacity: 0 }}>
         <svg className={s.calloutLeader} width="44" height="24" viewBox="0 0 44 24">
           <path d="M0 0 L18 -24 L44 -24" fill="none" stroke="currentColor" strokeWidth="1" />
         </svg>

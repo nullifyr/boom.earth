@@ -3,10 +3,13 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), payment=(), usb=()
   Strict-Transport-Security: max-age=63072000
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://gibs.earthdata.nasa.gov https://titiler.terrascope.be https://photon.komoot.io; worker-src 'self'; media-src 'self' blob:
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://titiler.terrascope.be https://photon.komoot.io; worker-src 'self'; media-src 'self' blob:
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+/data/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /textures/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800

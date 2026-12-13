@@ -1,12 +1,14 @@
-import tzLookup from '@photostructure/tz-lookup'
 import { directArrival, trackXY } from './arrival'
+import { timezoneForCoordinates } from './timezone'
 import type { NamedPlace } from './places'
 import type { CatalogEventSummary } from './types'
 import { haversineKm } from '@/lib/geo'
 
-export function locationPoint(lat: number, lon: number, name = 'Map pin', accuracyM?: number): NamedPlace {
+/** Build a map pin after its coordinate timezone has been resolved. */
+export async function locationPointAsync(lat: number, lon: number, name = 'Map pin', accuracyM?: number): Promise<NamedPlace> {
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat)>90 || Math.abs(lon)>180) throw Error('Invalid coordinates')
-  return { id:'point',name,lat,lon,accuracyM,tz:tzLookup(lat,lon),radiusKm:160,region:'tucson' }
+  const tz = await timezoneForCoordinates(lat, lon)
+  return { id:'point',name,lat,lon,accuracyM,tz,radiusKm:160,region:'tucson' }
 }
 
 /** Invert wall-clock time over the actual offsets either side of a DST transition. */
@@ -28,7 +30,7 @@ export function browserPosition(): Promise<NamedPlace> {
     if (!navigator.geolocation) return reject(Error('Location unavailable. Enter a place or drop a pin.'))
     navigator.geolocation.getCurrentPosition(p=>{
       const {latitude,longitude,accuracy}=p.coords
-      resolve(locationPoint(latitude,longitude,'Your location',accuracy))
+      void locationPointAsync(latitude,longitude,'Your location',accuracy).then(resolve,reject)
     },()=>reject(Error('Location unavailable. Enter a place or drop a pin.')),
     {enableHighAccuracy:true,maximumAge:60000,timeout:10000})
   })
@@ -43,13 +45,13 @@ export async function addressMatches(query: string, signal: AbortSignal): Promis
   if (!result.ok) throw Error('Address search unavailable. Enter coordinates or drop a pin.')
   const data=await result.json()
   if (!Array.isArray(data.features)) throw Error('Address search unavailable.')
-  return data.features.slice(0,5).map((f:{geometry:{coordinates:number[]};properties:Record<string,string>})=>{
+  return Promise.all(data.features.slice(0,5).map(async (f:{geometry:{coordinates:number[]};properties:Record<string,string>})=>{
     const [lon,lat]=f.geometry.coordinates, p=f.properties
     const label=[p.housenumber,p.street,p.name,p.city,p.state,p.country].filter(Boolean).join(' ').slice(0,145)
     if (!label) throw Error('Unrecognized address')
-    const place=locationPoint(lat,lon,label)
+    const place=await locationPointAsync(lat,lon,label)
     return p.housenumber ? place : {...place,id:'area',name:label+' (area)'}
-  })
+  }))
 }
 
 export type Estimate = { time:number; start:number; end:number; local:boolean; edge:boolean }

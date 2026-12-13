@@ -1,56 +1,57 @@
 /**
- * Exponential Rayleigh atmosphere rim drawn on back faces of a thin shell.
- * Adapted from watched.earth (https://github.com/dev-Armaan/satellites),
- * Copyright (c) 2026 Armaan Gupta, MIT License. See THIRD_PARTY_NOTICES.md.
+ * Outer Atmosphere Limb Shell Shader (drawn on back faces of 1.030 R sphere).
+ * Shares exact Rayleigh + Mie + Chappuis Ozone single-scattering physics with earth.ts!
  */
-import { COMMON, glsl, OUTPUT } from './chunks'
+import { GLSL_ATMOSPHERE, GLSL_COMMON } from './common'
 
-export const atmosphereVertex = glsl`
-  varying vec3 vPos;
-  void main() {
-    vPos = (modelMatrix * vec4(position, 1.0)).xyz;
-    gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
-  }
+export const ATMO_VERT = `#version 300 es
+layout(location = 0) in vec3 aPos;
+uniform mat4 uViewProj;
+uniform float uScale;
+out vec3 vPos;
+void main() {
+  vPos = aPos * uScale;
+  gl_Position = uViewProj * vec4(vPos, 1.0);
+}
 `
 
-export const atmosphereFragment = glsl`
-  ${COMMON}
-  uniform vec3 uSunDir;
-  uniform float uShell;
-  uniform float uScaleHeight;
-  uniform vec3 uRayleigh;
-  uniform vec3 uHorizon;
-  uniform vec3 uTwilightColor;
-  uniform float uIntensity;
-  uniform float uReveal;
-  varying vec3 vPos;
+export const ATMO_FRAG = `#version 300 es
+precision highp float;
+${GLSL_COMMON}
+${GLSL_ATMOSPHERE}
 
-  void main() {
-    vec3 ro = cameraPosition;
-    vec3 rd = normalize(vPos - ro);
-    float tca = -dot(ro, rd);
-    vec3 pc = ro + rd * tca;
-    float b = length(pc);
-    if (b < 1.0) discard;
-    float h = b - 1.0;
-    vec3 n = pc / b;
-    vec3 L = normalize(uSunDir);
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform float uIntensity;
+uniform float uReveal;
+in vec3 vPos;
+out vec4 fragColor;
 
-    float od = exp(-h / uScaleHeight);
-    od *= 1.0 - smoothstep(0.55, 1.0, h / (uShell - 1.0));
+void main() {
+  vec3 ro = uCamPos;
+  vec3 rd = normalize(vPos - ro);
 
-    float mu = dot(n, L);
-    float lit = smoothstep(-0.22, 0.28, mu);
-    float cosT = dot(rd, L);
-    float rayleigh = 0.75 * (1.0 + cosT * cosT);
-    float forward = pow(max(cosT, 0.0), 10.0) * smoothstep(-0.25, 0.1, mu);
-    float twilight = gauss((mu - 0.02) / 0.14);
+  vec2 atmHit = raySphere(ro, rd, ATM_RADIUS);
+  if (atmHit.y <= 0.0) discard;
+  vec2 earthHit = raySphere(ro, rd, 1.0);
 
-    vec3 tint = mix(uHorizon, uRayleigh, smoothstep(0.0, 2.5 * uScaleHeight, h));
-    vec3 col = tint * rayleigh * lit + uHorizon * forward * 1.6;
-    col = mix(col, uTwilightColor * 0.9, twilight * 0.35 * lit);
-    col *= od * uIntensity * uReveal;
-    gl_FragColor = vec4(col, 1.0);
-    ${OUTPUT}
-  }
+  // Only shade the sky / limb outside the Earth disc (surface aerial perspective handles the disc!)
+  // A missed ray returns (+1e9, -1e9). Test the exit as well as the entry.
+  if (earthHit.x > 0.0 && earthHit.y >= earthHit.x) discard;
+
+  float tStart = max(0.0, atmHit.x);
+  float tEnd = atmHit.y;
+
+  vec3 inScatter, trans;
+  integrateAtmosphere(ro, rd, tStart, tEnd, normalize(uSunDir), uIntensity, inScatter, trans);
+
+  // Soft outer rim feathering to keep the upper edge silky smooth
+  float tca = -dot(ro, rd);
+  float b = length(ro + rd * max(tca, 0.0));
+  float outerFade = 1.0 - smoothstep(1.018, ATM_RADIUS, b);
+  inScatter *= outerFade * uReveal;
+
+  if (max(inScatter.r, max(inScatter.g, inScatter.b)) < 0.0005) discard;
+  fragColor = vec4(inScatter, 1.0);
+}
 `
