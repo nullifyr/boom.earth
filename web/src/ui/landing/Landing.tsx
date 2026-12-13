@@ -183,7 +183,7 @@ export function Landing() {
           <div className={s.when}>
             <label>WHEN <input ref={timeInput} type="datetime-local" aria-label="Local date and time" value={when}
               onChange={e=>{reset();setWhen(e.target.value)}} /></label>
-            <button type="button" onClick={()=>{reset();setWhen('')}}>{when?'Reset to now':'Just now'}</button>
+            <button type="button" className={when ? undefined : s.currentTime} onClick={()=>{reset();setWhen('')}}>{when?'Reset to now':'Just now'}</button>
             <button type="button" onClick={()=>void lookup(true)}>Use my location</button>
           </div>
           <div className={s.note}>
