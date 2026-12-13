@@ -1,12 +1,13 @@
 /** Build the existing globe view models from an immutable, bounded regional packet. */
 import { trackPoint, wavefront, type ArrivalModel } from './arrival.ts'
+import { atFitLimit, groupFits, isCandidate, screen } from './interpretation.ts'
 import type {
   CatalogEventSummary, CatalogIndex, CoverageDay, EventPick, MonthlyCoverage,
   PublishedEvent, StationKind, StationsDirectory, UncertaintyFan,
 } from './types'
 
 type PickRow = [string, string, StationKind, string, number, number, number, number, number, string, number, number, number | null]
-type EventRow = Pick<PublishedEvent, 'classification' | 'verdict' | 't_utc' | 'id' | 'atm_source' | 'mccc_pairs' |
+export type EventRow = Pick<PublishedEvent, 'classification' | 'verdict' | 't_utc' | 'id' | 'atm_source' | 'mccc_pairs' |
   'heading_deg' | 'mach' | 'offset_km' | 'alt_km' | 'v_gnd_kms' | 'llr' | 'chi2' | 'delta_bic_best' |
   'offset_sigma_km' | 'alt_sigma_km' | 'mach_sigma' | 'heading_sigma_deg' | 'loo_max_resid_s'> & {
     anchor: [number, number]
@@ -119,7 +120,8 @@ const linear = (a: number, b: number, n: number) => Array.from({ length: n }, (_
 
 // Display surface at a stated reference height. The point query always uses its own receiver height.
 export function geometry(e: EventRow) {
-  const m = e.model, z = 800
+  const m = e.model
+  const z = m?.origin[2] ?? 0
   const fan: UncertaintyFan = { left_68: [], right_68: [], left_95: [], right_95: [] }
   const wf = m && wavefront(m, z)
   if (!m || !wf || wf.min >= 0 || wf.max <= 0) {
@@ -144,7 +146,7 @@ export function geometry(e: EventRow) {
     lat:rows.map(row=>row.map(p=>p[0])), lon:rows.map(row=>row.map(p=>p[1])),
     t_arrive_rel_s:s_km.map(s=>delays.map(delay=>s/m.speed+delay)),
   }
-  if (e.offset_sigma_km != null && e.heading_sigma_deg != null) {
+  if (!atFitLimit(e) && e.offset_sigma_km != null && e.offset_sigma_km > 0 && e.heading_sigma_deg != null && e.heading_sigma_deg > 0) {
     for (const s of s_km) {
       const sigma = Math.min(120,Math.hypot(Math.min(e.offset_sigma_km,60), s*Math.min(e.heading_sigma_deg,30)*Math.PI/180))
       fan.left_68.push(point(s,-sigma)); fan.right_68.push(point(s,sigma))
@@ -160,8 +162,10 @@ export function geometry(e: EventRow) {
 
 function summary(e: EventRow, d: Day, w: Week, event_id: number): CatalogEventSummary {
   const [lat,lon] = e.anchor
+  const screeningReason = screen(e, w.region)
+  const verdict = screeningReason ? 'unresolved' : w.region === 'na' && e.model ? 'likely_boom' : e.verdict
   return {
-    id:e.id, event_id, day:d.day, region:w.region, classification:e.classification, verdict:e.verdict,
+    id:e.id, event_id, day:d.day, region:w.region, classification:e.classification, verdict, screeningReason,
     t_utc:e.t_utc,t0_mst:new Date(Date.parse(e.t_utc)-7*3600000).toISOString().replace('Z','-07:00'),
     anchor_lat:lat,anchor_lon:lon,heading_deg:e.heading_deg,mach:e.mach,alt_km:e.alt_km,offset_km:e.offset_km,llr:e.llr,
     n_picks:e.picks.length,n_pres:e.picks.filter(p=>p[2]==='pressure').length,n_direct:e.picks.filter(p=>p[3]==='direct').length,
@@ -180,6 +184,7 @@ export function adaptWeek(w: Week, digest = '') {
       const group=coverageByKey[month] ??= {schema_version:1,month,region,days:[]}
       group.days.push(d.coverage)
     }
+    const first = events.length
     for (const e of d.events) {
       const header=summary(e,d,w,events.length+1)
       events.push(header)
@@ -189,14 +194,19 @@ export function adaptWeek(w: Week, digest = '') {
           nslc,site,kind,phase,lat,lon,t_rel_s,resid_s,peak_phys,unit,snr,dur80_s,c_nu,
           clip:e.clips?.[nslc], t_onset_s:t0_s+t_rel_s,t_onset_utc:new Date(epoch+t_rel_s*1000).toISOString(),
         }))
+        const bounded = e.model && atFitLimit(e)
         return {...e,...header,...geometry(e),picks,t0_s,v_gnd_kms:e.v_gnd_kms,
+          ...(bounded ? { mach_sigma:null, alt_sigma_km:null, offset_sigma_km:null, heading_sigma_deg:null } : {}),
           n_tropo:picks.filter(p=>p.phase==='tropo').length,n_strato:picks.filter(p=>p.phase==='strato').length,
           quiet_stations:e.quiet.map(([site,lat,lon,cross_track_km])=>({site,lat,lon,cross_track_km})),
         }
       })
     }
-    return {region,day:d.day,day_start_utc:d.start,day_end_utc:d.end,status:d.status,event_count:d.events.length,
-      supersonic_count:d.events.filter(e=>e.model).length,station_reporting_count:d.reporting,bundle_rel_path:d.day}
+    const headers = events.slice(first)
+    groupFits(d.events, headers)
+    const visible = headers.filter(e => !e.groupedUnder)
+    return {region,day:d.day,day_start_utc:d.start,day_end_utc:d.end,status:d.status,event_count:visible.length,
+      supersonic_count:visible.filter(isCandidate).length,station_reporting_count:d.reporting,bundle_rel_path:d.day}
   })
   const stations: StationsDirectory = {schema_version:1,region,stations:w.sites.map(([site,kind,lat,lon,elev_m])=>{
     const [net,sta]=site.split('.')

@@ -6,12 +6,14 @@
  *  - BR: real sub-solar coordinates + live camera altitude (stays visible beside docked Sheet)
  */
 import { useEffect, useRef, useState } from 'react'
+import { isCandidate } from '@/data/interpretation'
+import { atAnchor } from '@/data/continental'
 import { archiveInfo, search, useFeed } from '@/data/feed'
 import { PRESET_PLACES } from '@/data/places'
 import { subsolarPoint } from '@/lib/geo'
 import { fmtLocalClock, fmtRelativeAge, fmtSun, fmtUtcDate, fmtUtcTime } from '@/lib/time'
 import { replayClock } from '@/state/replayClock'
-import { useApp } from '@/state/store'
+import { selectSelectedSummary, useApp } from '@/state/store'
 import { Bezel, CornerReadout, cx, LiveDot, Wordmark } from '@/ui/system'
 import s from './Hud.module.css'
 
@@ -26,7 +28,10 @@ function useSecondNow(): number {
 
 function SceneClockLine() {
   const ref = useRef<HTMLSpanElement>(null)
-  const tz = useApp((st) => st.selectedPlace.tz)
+  const tz = useApp((st) => {
+    const summary = selectSelectedSummary(st)
+    return summary ? atAnchor(summary, st.selectedPlace) : st.selectedPlace.tz
+  })
 
   useEffect(() => {
     const sync = () => {
@@ -64,7 +69,9 @@ export function Hud() {
 
   const panelDocked = view !== 'landing'
   const sunStr = fmtSun(subsolarPoint(now))
-  const boomCount = catalog ? catalog.events.filter((e) => e.verdict === 'sonic_boom' || e.verdict === 'likely_boom').length : 0
+  const boomCount = catalog
+    ? catalog.events.filter((e) => !e.groupedUnder && isCandidate(e)).length
+    : 0
   const stationCount = catalog?.days.at(-1)?.station_reporting_count ?? 0
 
   return (

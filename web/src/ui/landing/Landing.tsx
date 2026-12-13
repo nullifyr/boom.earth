@@ -1,5 +1,6 @@
 import { archiveInfo, browseArchive, browseContinent, search, useFeed } from '@/data/feed'
 import { continent } from '@/data/continental'
+import { isCandidate } from '@/data/interpretation'
 import { addressMatches, browserPosition, localInstants } from '@/data/local'
 import type { NamedPlace } from '@/data/places'
 import { DataCredit } from '@/ui/system/DataCredit'
@@ -55,10 +56,13 @@ export function Landing() {
     }
   }, [])
 
-  const latestBoom = catalog?.events.filter((e) => e.verdict === 'sonic_boom' || e.verdict === 'likely_boom').sort((a,b) => Date.parse(b.t_utc)-Date.parse(a.t_utc))[0] ?? null
+  const latestBoom = catalog?.events.filter(e => !e.groupedUnder && isCandidate(e)).sort((a,b) => Date.parse(b.t_utc)-Date.parse(a.t_utc))[0] ?? null
   const latestTz = latestBoom ? timeZoneForRegion(latestBoom.region) : 'America/Phoenix'
 
   const [when,setWhen]=useState('')
+  const timeInput = useRef<HTMLInputElement>(null)
+  // A continent has no single civil time. Prefer a recognized place, otherwise name the browser zone.
+  const surveyZone = matchPlaceQuery(query)?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   const [message,setMessage]=useState('')
   const [options,setOptions]=useState<NamedPlace[]>([])
   const [ambiguous,setAmbiguous]=useState<{place:NamedPlace;times:number[]}|null>(null)
@@ -71,11 +75,16 @@ export function Landing() {
   }
   function choose(place:NamedPlace, fixed?:number) {
     reset()
+    if (timeInput.current && !timeInput.current.validity.valid)
+      return setMessage('Enter a valid local date and time or clear the time field.')
     const times=when?localInstants(when,place.tz):[Date.now()]
     if (times.length===0) return setMessage('That time does not exist in '+place.tz+'. Choose another time.')
     if (times.length>1 && fixed==null) return setAmbiguous({place,times})
     setSearchText('')
-    void search({...place,when:place.id==='all' && !when?undefined:fixed??times[0]})
+    const requested = place.id === 'all' && !when ? undefined : fixed ?? times[0]
+    if (place.region === 'na' && place.id === 'all')
+      void browseContinent({...continent, when:requested})
+    else void search({...place,when:requested})
   }
   async function lookup(gps:boolean) {
     reset()
@@ -145,13 +154,13 @@ export function Landing() {
           </form>
 
           <div className={s.when}>
-            <label>WHEN <input type="datetime-local" aria-label="Local date and time" value={when}
+            <label>WHEN <input ref={timeInput} type="datetime-local" aria-label="Local date and time" value={when}
               onChange={e=>{reset();setWhen(e.target.value)}} /></label>
             <button type="button" onClick={()=>{reset();setWhen('')}}>{when?'Reset to now':'Just now'}</button>
             <button type="button" onClick={()=>void lookup(true)}>Use my location</button>
           </div>
           <div className={s.note}>
-            Enter local time at the place. You can also tap the globe. Unmatched text goes to Photon on submit.
+            Enter local time at the place. {na && when && <>North America uses {surveyZone}. </>}You can also tap the globe. Unmatched text goes to Photon on submit.
             {' '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
           </div>
           {(message||feedError) && <p className={s.feedback} role="status">{message||feedError}</p>}
@@ -164,11 +173,7 @@ export function Landing() {
           <div className={s.chipsWrap}>
             <Label>JUMP TO PLACE OR REGION</Label>
             <div className={s.chips}>
-              {na && <button type="button" className={s.chip} onClick={()=>{
-                reset()
-                setSearchText('')
-                void browseContinent(when?{...continent,when:Date.parse(when+'Z')}:continent)
-              }}>North America</button>}
+              {na && <button type="button" className={s.chip} onClick={()=>choose({...continent, tz:surveyZone})}>North America</button>}
               {PRESET_PLACES.map((p) => (
                 <button
                   key={p.id}
@@ -195,7 +200,7 @@ export function Landing() {
               type="button"
               className={s.latestCallout}
               onClick={() => void openEvent(latestBoom.id)}
-              aria-label={`Inspect latest sonic boom: Mach ${latestBoom.mach.toFixed(2)} on ${fmtLocalDayShort(latestBoom.t_utc, latestTz)}`}
+              aria-label={`Inspect latest boom candidate, Mach ${latestBoom.mach.toFixed(2)} on ${fmtLocalDayShort(latestBoom.t_utc, latestTz)}`}
             >
               <div className={s.latestMeta}>
                 <span className={s.latestTop}>
@@ -205,7 +210,7 @@ export function Landing() {
                 <span className={s.latestSub}>
                   {fmtLocalDayShort(latestBoom.t_utc, latestTz)} {fmtLocalClock(latestBoom.t_utc, latestTz, false)} ·
                   HDG {Math.round(latestBoom.heading_deg)}
-                  <span data-unit>°</span> {compassLabel(latestBoom.heading_deg)} · {latestBoom.n_picks} STATIONS
+                  <span data-unit>°</span> {compassLabel(latestBoom.heading_deg)} · {latestBoom.n_picks} PICKS
                 </span>
               </div>
               <Glyph name="arrow-right" size={14} color="var(--bone-2)" />

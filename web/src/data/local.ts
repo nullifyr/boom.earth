@@ -62,7 +62,7 @@ export function estimate(e: CatalogEventSummary, place: NamedPlace): Estimate {
   const t=Date.parse(e.t_utc), m=e.model
   const fallback={time:t,start:t,end:t,local:false,edge:false}
   if(!m || place.id==='all') return fallback
-  const h=place.elevationM ?? 800
+  const h=place.elevationM ?? m.origin[2]
   const radius=place.id==='point' ? (place.accuracyM ?? 0)/1000 : 8
   if(haversineKm(place,{lat:e.anchor_lat,lon:e.anchor_lon})>240+radius) return fallback
   const values:number[]=[]
@@ -86,6 +86,7 @@ export function estimate(e: CatalogEventSummary, place: NamedPlace): Estimate {
 }
 
 export function arrivalLabel(e:CatalogEventSummary, place:NamedPlace) {
+  if (e.verdict === 'unresolved') return 'Source unresolved · no reliable local arrival'
   const a=estimate(e,place)
   if (!a.local) return e.model ? 'Nearby track · no modeled arrival here' : 'Regional observation'
   const format=new Intl.DateTimeFormat('en-US',{timeZone:place.tz,hour:'numeric',minute:'2-digit',timeZoneName:'short'})

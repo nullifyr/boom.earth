@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useFeed } from '@/data/feed'
-import { verifiedAsset } from '@/data/snapshot'
+import { verifiedJson } from '@/data/snapshot'
 import s from './BoomDetail.module.css'
 
 interface Report {
@@ -20,11 +20,11 @@ interface Report {
 export function conclusion(r: Report) {
   if (r.truncated) return 'Partial flight search. No aircraft identified.'
   if (r.status === 'NO_ADSB_COVERAGE' || !r.tracks) return 'No usable ADS-B positions for this time and area.'
-  if (r.status === 'SUBSONIC_COINCIDENCE') return 'A subsonic flight passed nearby. It did not explain the boom.'
+  if (r.status === 'SUBSONIC_COINCIDENCE') return 'A subsonic flight passed nearby. It did not explain the signal.'
   if (r.status === 'PROBABLE_ADSB_MATCH') return 'A flight may fit these arrivals. The association is uncertain.'
   if (r.status === 'CONFIRMED_SUPERSONIC_ADSB' && r.matchedPicks > 0 && r.hex && /^[0-9a-f]{6}$/.test(r.hex))
     return 'The measured arrivals support a match to ADS-B hex ' + r.hex.toUpperCase() + '.'
-  return r.evaluated ? 'No evaluated flight fit the boom.' : 'Too few usable track points to test a match.'
+  return r.evaluated ? 'No evaluated flight fit the signal.' : 'Too few usable track points to test a match.'
 }
 
 export function FlightCheck({ id, utc }: { id: string; utc: string }) {
@@ -34,9 +34,9 @@ export function FlightCheck({ id, utc }: { id: string; utc: string }) {
   useEffect(() => {
     if (!digest) return
     let current = true
-    verifiedAsset('/observations', digest, 'json')
-      .then((bytes) => {
-        const report: Report | undefined = JSON.parse(new TextDecoder().decode(bytes))[id]
+    verifiedJson<Record<string, Report>>('/observations', digest)
+      .then((reports) => {
+        const report: Report | undefined = reports[id]
         if (
           report &&
           (!(Math.abs(Date.parse(report.utc) - Date.parse(utc)) <= 2) ||

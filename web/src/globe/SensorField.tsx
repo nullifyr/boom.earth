@@ -11,6 +11,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, PerspectiveCamera, Vector3, Vector2, Raycaster, Sphere } from 'three'
 import type { CatalogEventSummary, EventPick, StationEntry } from '@/data/types'
+import { isCandidate } from '@/data/interpretation'
 import { atAnchor } from '@/data/continental'
 import { locationPoint } from '@/data/local'
 import { search } from '@/data/feed'
@@ -43,10 +44,10 @@ interface RenderedPoint {
   sample?: {sites:number;pressure:number;hours:number}
 }
 
-function eventOverviewState(verdict: CatalogEventSummary['verdict']): number {
-  if (verdict === 'sonic_boom') return 5
-  if (verdict === 'likely_boom') return 6
-  if (verdict === 'earthquake') return 7
+function eventOverviewState(ev: CatalogEventSummary): number {
+  if (ev.verdict === 'sonic_boom') return 5
+  if (ev.verdict === 'likely_boom') return 6
+  if (ev.verdict === 'earthquake') return 7
   return 8
 }
 
@@ -79,7 +80,7 @@ export function SensorField() {
     }
 
     if (event) {
-      const isBoom = event.verdict === 'sonic_boom' || event.verdict === 'likely_boom'
+      const isBoom = event.classification === 'supersonic'
       for (const q of event.quiet_stations) {
         const cur = bySite.get(q.site)
         if (cur) {
@@ -136,6 +137,7 @@ export function SensorField() {
     }
     if (catalog) {
       for (const ev of catalog.events) {
+        if (ev.groupedUnder) continue
         const world = latLonToWorld(ev.anchor_lat, ev.anchor_lon, EVENT_MARK_LIFT)
         out.push({
           key: `ev:${ev.id}`,
@@ -145,7 +147,7 @@ export function SensorField() {
           lon: ev.anchor_lon,
           world,
           normal: world.clone().normalize(),
-          stateCode: eventOverviewState(ev.verdict),
+          stateCode: eventOverviewState(ev),
           catalogEvent: ev,
         })
       }
@@ -386,22 +388,12 @@ export function SensorField() {
           if (hoveredItem.catalogEvent) {
             const ev = hoveredItem.catalogEvent
             const tz = atAnchor(ev,st.selectedPlace)
-            const label =
-              ev.verdict === 'sonic_boom'
-                ? `SONIC BOOM · MACH ${ev.mach.toFixed(2)}`
-                : ev.verdict === 'likely_boom'
-                  ? `LIKELY BOOM · MACH ${ev.mach.toFixed(2)}`
-                  : ev.verdict === 'earthquake'
-                    ? 'EARTHQUAKE'
-                    : 'SURFACE BLAST / OTHER'
-            anchor.title = label
-            anchor.meta = `${fmtLocalClock(ev.t_utc, tz)} · ${ev.n_picks} STATIONS`
-            anchor.tone =
-              ev.verdict === 'sonic_boom' || ev.verdict === 'likely_boom'
-                ? 'signal'
-                : ev.verdict === 'earthquake'
-                  ? 'ice'
-                  : 'bone'
+            anchor.title = isCandidate(ev)
+              ? `${ev.verdict === 'sonic_boom' ? 'SONIC BOOM' : 'LIKELY BOOM'} · MACH ${ev.mach.toFixed(2)}`
+              : ev.verdict === 'unresolved' ? 'UNRESOLVED SIGNAL'
+              : ev.verdict === 'earthquake' ? 'SEISMIC EVENT' : 'POINT ACOUSTIC'
+            anchor.meta = `${fmtLocalClock(ev.t_utc, tz)} · ${ev.n_picks} PICKS`
+            anchor.tone = isCandidate(ev) ? 'signal' : ev.verdict === 'earthquake' ? 'ice' : 'bone'
           } else if (hoveredItem.sample) {
             const sample=hoveredItem.sample
             anchor.title = sample.sites+' REPORTING '+(sample.sites===1?'SITE':'SITES')

@@ -40,6 +40,7 @@ export function zoneAbbr(isoOrMs: string | number, tz = DEFAULT_TZ): string {
 export function fmtLocalClock(isoOrMs: string | number, tz = DEFAULT_TZ, withSeconds = true): string {
   const ms = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(isoOrMs)
   if (!Number.isFinite(ms)) return '—'
+  if (tz === 'UTC') return fmtUtcTime(ms).slice(0, withSeconds ? 8 : 5) + ' UTC'
   try {
     const f = new Intl.DateTimeFormat('en-US', {
       timeZone: tz,

@@ -138,6 +138,8 @@ export function createHairlineMaterial(opts: {
       uPx: opts.uPx,
       uColor: { value: opts.color },
       uOpacity: { value: opts.opacity ?? 1 },
+      uDashLength: { value: 0 },
+      uDashGap: { value: 0 },
     },
   })
 }

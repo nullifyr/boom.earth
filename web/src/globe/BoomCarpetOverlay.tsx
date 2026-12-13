@@ -9,6 +9,7 @@
  *  - Faceted delta-wing supersonic aircraft + pre-tabulated fading 1px contrail + live DOM anchor
  *  - Zero per-frame `Vector3` allocations inside `useFrame`
  */
+import { machLabel } from '@/data/interpretation'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, PerspectiveCamera, Vector3 } from 'three'
@@ -53,7 +54,7 @@ export function BoomCarpetOverlay() {
 function ActiveBoomScene({ event }: { event: PublishedEvent }) {
   const rt = useRuntime()
   const { gl } = useThree()
-  const isBoom = event.verdict === 'sonic_boom' || event.verdict === 'likely_boom'
+  const isBoom = event.classification === 'supersonic'
   const isLikely = event.verdict === 'likely_boom'
   const verdictColor = useMemo(
     () =>
@@ -284,11 +285,11 @@ function ActiveBoomScene({ event }: { event: PublishedEvent }) {
 
     // Keep hairline screen resolutions & choreography fades synced
     for (const l of secondaryLines) {
-      l.setResolution(wPx, hPx)
+      l.setResolution(wPx, hPx, cam)
       l.setFade(sample.carpetOpacity)
     }
     for (const f of fans) {
-      f.setResolution(wPx, hPx)
+      f.setResolution(wPx, hPx, cam)
       f.setFade(sample.fanOpacity)
     }
     cone.edges.setResolution(wPx, hPx)
@@ -403,9 +404,12 @@ function ActiveBoomScene({ event }: { event: PublishedEvent }) {
         tmp.ndc.copy(craft.world).project(cam)
         anchor.x = (tmp.ndc.x * 0.5 + 0.5) * state.size.width
         anchor.y = (-tmp.ndc.y * 0.5 + 0.5) * state.size.height
-        anchor.title = `MACH ${event.mach.toFixed(2)} · HDG ${Math.round(event.heading_deg)}° ${compassLabel(event.heading_deg)}`
+        const heading = Math.round(event.heading_deg)
+        anchor.title = event.verdict === 'unresolved'
+          ? `FIT · MACH ${machLabel(event)} · ${heading}°`
+          : `MACH ${machLabel(event)} · HDG ${heading}° ${compassLabel(event.heading_deg)}`
         anchor.meta = `${event.alt_km.toFixed(1)} km ALT · T${relS >= 0 ? '+' : '−'}${Math.abs(relS).toFixed(1)} s`
-        anchor.tone = 'signal'
+        anchor.tone = event.verdict === 'unresolved' ? 'bone' : 'signal'
       }
     }
   }, FRAME.scene)

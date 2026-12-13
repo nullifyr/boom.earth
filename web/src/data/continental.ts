@@ -53,6 +53,7 @@ export function parseSurvey(text: string): SurveyIndex {
   return result
 }
 export function chooseSurvey(index: SurveyIndex, when?: number, block?: string) {
+  if (when != null && !Number.isFinite(when)) throw Error('Enter a valid local date and time.')
   if (block && Object.hasOwn(index.days, block)) return block
   const dates = Object.keys(index.days).sort().reverse()
   if (when == null) return dates.find((d) => index.days[d].events > 0) ?? dates[0]

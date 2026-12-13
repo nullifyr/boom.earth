@@ -5,6 +5,7 @@
  */
 :root {
   color-scheme: dark;
+  --timeline-gap: 14px;
 
   /* ink */
   --ink-0: #07080a;

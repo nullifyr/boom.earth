@@ -200,10 +200,12 @@ export const hairlineVertex = glsl`
   attribute vec3 aStart;
   attribute vec3 aEnd;
   attribute vec2 aAlpha;
+  attribute float aPhase;
   uniform vec2 uResolution;
   uniform float uWidth;
   uniform float uPx;
   varying float vAlpha;
+  varying float vAlongPx;
   varying float vSide;
   varying float vHalf;
 
@@ -228,6 +230,8 @@ export const hairlineVertex = glsl`
     c.xy += (nrm * position.y * hw + along) / (uResolution * 0.5) * c.w;
     gl_Position = c;
     vAlpha = position.x < 0.5 ? aAlpha.x : aAlpha.y;
+    // Cancel perspective interpolation so spacing stays constant in CSS pixels.
+    vAlongPx = (aPhase + (position.x < 0.5 ? -0.5 : len + 0.5) / uPx) * c.w;
     vSide = position.y * hw;
     vHalf = uWidth * uPx * 0.5;
   }
@@ -236,12 +240,24 @@ export const hairlineVertex = glsl`
 export const hairlineFragment = glsl`
   uniform vec3 uColor;
   uniform float uOpacity;
+  uniform float uDashLength;
+  uniform float uDashGap;
   varying float vAlpha;
+  varying float vAlongPx;
   varying float vSide;
   varying float vHalf;
   void main() {
     float cov = 1.0 - smoothstep(vHalf - 0.5, vHalf + 0.5, abs(vSide));
-    float a = cov * vAlpha * uOpacity;
+    float dash = 1.0;
+    if (uDashLength > 0.0 && uDashGap > 0.0) {
+      float cycle = uDashLength + uDashGap;
+      float distancePx = vAlongPx * gl_FragCoord.w;
+      float halfDash = uDashLength * 0.5;
+      float phase = abs(mod(distancePx + 0.5 * uDashGap, cycle) - 0.5 * cycle);
+      float edge = max(0.5 * fwidth(distancePx), 0.35);
+      dash = 1.0 - smoothstep(halfDash - edge, halfDash + edge, phase);
+    }
+    float a = cov * dash * vAlpha * uOpacity;
     if (a < 0.003) discard;
     gl_FragColor = vec4(uColor, a);
     ${OUTPUT}

@@ -43,6 +43,15 @@ export const VERDICT_META: Record<CatalogVerdict, VerdictMeta> = {
     hex: palette.ice,
     description: 'Seismic wave speed (> 3 km/s) or USGS catalog match; not an airborne shock.',
   },
+  unresolved: {
+    verdict: 'unresolved',
+    title: 'Unresolved signal',
+    shortLabel: 'UNRESOLVED',
+    glyph: 'not_a_boom',
+    colorVar: 'var(--bone-2)',
+    hex: palette.bone,
+    description: 'The observations support more than one explanation. Inspect the experimental fit to see why it falls short.',
+  },
   not_a_boom: {
     verdict: 'not_a_boom',
     title: 'Point acoustic',

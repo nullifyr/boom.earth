@@ -37,7 +37,7 @@ export function ProgressPanel({events}:{events:CatalogEventSummary[]}) {
   const at=(ms:number)=>fmtLocalClock(ms,place.tz,false)
   const near=events.find(e=>{const a=estimate(e,place);return (a.local||!e.model)&&Math.max(a.start-t,t-a.end,0)<=15*60000})
   const title=near?.verdict==='sonic_boom'?'Sonic boom':near?.verdict==='likely_boom'?'Likely sonic boom':
-    near?.verdict==='earthquake'?'Seismic event':'Point acoustic event'
+    near?.verdict==='unresolved'?'Unresolved signal':near?.verdict==='earthquake'?'Seismic event':'Point acoustic event'
   const d=catalog.days.find(day=>t>=epoch(day.day_start_utc)&&t<epoch(day.day_end_utc))
   const seismicOnly=coverage?.find(day=>day.day===d?.day)?.coverage?.n_pressure_live===0
   const historic=!!d && (d.status==='refined'||d.status==='sealed')

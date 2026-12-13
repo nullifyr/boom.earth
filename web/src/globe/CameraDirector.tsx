@@ -162,7 +162,7 @@ export function CameraDirector() {
       if (
         !rt.reducedMotion &&
         activeEvent &&
-        (activeEvent.verdict === 'sonic_boom' || activeEvent.verdict === 'likely_boom') &&
+        activeEvent.classification === 'supersonic' &&
         (rt.sequence.phase === 'arm' || rt.sequence.phase === 'chase')
       ) {
         const ok = interpolateTrackAtInto(activeEvent.track_pts, replayClock.state.relS, tmp.craftOut)

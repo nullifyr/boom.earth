@@ -288,3 +288,26 @@
 .flightCheck { display: grid; gap: 8px; line-height: 1.5; }
 .flightCheck p { margin: 0; }
 .flightCheck a { color: var(--bone-2); text-decoration: underline; }
+
+.related {
+  display: grid;
+  gap: 4px;
+}
+.related button {
+  text-align: left;
+  padding: 7px;
+  font: var(--fs-meta)/1.4 var(--font-mono);
+  color: var(--bone-2);
+  border-left: 2px solid var(--line-strong);
+}
+.related button[aria-pressed="true"] {
+  border-color: var(--bone);
+  background: var(--ink-2);
+  color: var(--bone);
+}
+.recordings { scroll-margin: 64px 0 16px; }
+.recordings:focus { outline: 1px solid var(--line-strong); }
+.stationRow[aria-pressed="true"] { background: var(--ink-2); }
+@media (max-width: 760px), (pointer: coarse) {
+  .shortcut { display: none; }
+}

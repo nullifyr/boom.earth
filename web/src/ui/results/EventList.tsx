@@ -15,6 +15,8 @@ import { filterCatalogEvents, useApp, type VerdictFilter } from '@/state/store'
 import { Button, cx, Glyph, Readout, Rule, Tag, VERDICT_META } from '@/ui/system'
 import s from './EventList.module.css'
 
+const surveyPlaces = [...PRESET_PLACES].sort((a,b) => Number(b.id === 'all') - Number(a.id === 'all'))
+
 const FILTERS: Array<{ id: VerdictFilter; label: string }> = [
   { id: 'all', label: 'ALL' },
   { id: 'booms', label: 'BOOMS' },
@@ -46,13 +48,15 @@ export function EventList() {
     let likely = 0
     let quake = 0
     let other = 0
+    let unresolved = 0
     for (const e of placeEvents) {
       if (e.verdict === 'sonic_boom') sonic++
       else if (e.verdict === 'likely_boom') likely++
       else if (e.verdict === 'earthquake') quake++
+      else if (e.verdict === 'unresolved') unresolved++
       else other++
     }
-    return { sonic, likely, quake, other, totalBooms: sonic + likely }
+    return { sonic, likely, quake, other, unresolved, totalBooms: sonic + likely }
   }, [placeEvents])
 
   const na=useFeed(s=>s.head?.status.northAmerica)
@@ -61,7 +65,7 @@ export function EventList() {
   const daysLabel = catalog ? `${catalog.total_days} days` : '7 days'
 
   return (
-    <div className={s.panel}>
+    <div className={cx(s.panel, surveying && s.survey)}>
       <div className={s.topBar}>
         <Button variant="ghost" size="sm" onClick={backToLanding}>
           <Glyph name="arrow-left" size={12} /> OVERVIEW
@@ -73,7 +77,7 @@ export function EventList() {
 
       <div className={s.placeChips} role="group" aria-label="Filter by place">
         {na && <button type="button" className={cx(s.placeChip,surveying&&s.placeChipActive)} onClick={()=>void browseContinent()}>North America</button>}
-        {PRESET_PLACES.map((p) => (
+        {(surveying ? surveyPlaces : PRESET_PLACES).map((p) => (
           <button
             key={p.id}
             type="button"
@@ -94,13 +98,19 @@ export function EventList() {
         BROWSE ALL {archiveInfo.events} ARCHIVED EVENTS · {archiveInfo.days} DAYS
       </Button>}
       {archiveError && <p role="status">{archiveError}</p>}
-      <Rule index="01">{surveying?'IN THIS SAMPLE':'IN THIS ARCHIVE'}</Rule>
+      {surveying ? (
+        <div className={s.sampleSummary}>
+          <h2>{counts.totalBooms} boom {counts.totalBooms === 1 ? 'candidate' : 'candidates'}</h2>
+          <span>{counts.unresolved} unresolved · {counts.quake} seismic · {counts.other} point acoustic</span>
+        </div>
+      ) : <>
+      <Rule index="01">IN THIS ARCHIVE</Rule>
 
       <h2 className={s.headline}>
         {catalog ? <>
           {counts.totalBooms} boom {counts.totalBooms === 1 ? 'candidate' : 'candidates'}{' '}
           {selectedPlace.id === 'all' ? 'across the array' : 'near ' + selectedPlace.name}{' '}
-          {surveying ? 'during the sampled intervals.' : <>in <em className={s.accent}>{daysLabel}</em> of observations.</>}
+          in <em className={s.accent}>{daysLabel}</em> of observations.
         </> : 'Observations unavailable.'}
       </h2>
 
@@ -125,12 +135,13 @@ export function EventList() {
           />
         </div>
         <div className={s.cell}>
-          <Readout label="OTHER LOUD" value={counts.other} size="lg" />
+          <Readout label="OTHER" value={counts.other + counts.unresolved} size="lg" />
         </div>
       </div>
 
-          <DataCredit />
-      <Rule index="02">EVENTS ({filtered.length})</Rule>
+      <DataCredit />
+      </>}
+      {!surveying && <Rule index="02">EVENTS ({filtered.length})</Rule>}
 
       <div className={s.filters} role="tablist" aria-label="Filter by verdict">
         {FILTERS.map((f) => (
@@ -142,7 +153,7 @@ export function EventList() {
             className={cx(s.filterBtn, verdictFilter === f.id && s.filterActive)}
             onClick={() => setVerdictFilter(f.id)}
           >
-            {f.label}
+            {f.label}{surveying && f.id === 'all' ? ` (${placeEvents.length})` : ''}
           </button>
         ))}
       </div>
@@ -163,7 +174,7 @@ export function EventList() {
               ),
             )
             const tz = atAnchor(ev,selectedPlace)
-            const aria = `${meta.title}, ${fmtLocalDayShort(ev.t_utc, tz)} ${fmtLocalClock(ev.t_utc, tz, false)}, ${ev.n_picks} stations${isBoom ? `, Mach ${ev.mach.toFixed(2)}` : ''}`
+            const aria = `${meta.title}${ev.relatedFits ? ", "+ev.relatedFits.length+" related fits" : ""}, ${fmtLocalDayShort(ev.t_utc, tz)} ${fmtLocalClock(ev.t_utc, tz, false)}, ${ev.n_picks} picks${isBoom ? `, Mach ${ev.mach.toFixed(2)}` : ''}`
 
             return (
               <button
@@ -177,6 +188,7 @@ export function EventList() {
                   <div className={s.rowTop}>
                     <Glyph name={meta.glyph} size={13} color={meta.colorVar} />
                     <span className={s.rowVerdict}>{meta.title}</span>
+                    {ev.relatedFits && <Tag tone="default">{ev.relatedFits.length} FITS</Tag>}
                     {ev.corroboration_status === 'corroborated' ? <Tag tone="default">ADS-B</Tag> : null}
                   </div>
                   {surveying && <div className={s.rowTime}>{coordinates(ev)}</div>}
@@ -193,7 +205,7 @@ export function EventList() {
                       </>
                     ) : (
                       <>
-                        {ev.classification}{(!surveying || selectedPlace.id!=='all') && <> · {distKm} km</>} · {ev.n_picks} PICKS
+                        {ev.verdict==='unresolved' ? 'Experimental fit' : meta.title}{(!surveying || selectedPlace.id!=='all') && <> · {distKm} km</>} · {ev.n_picks} PICKS
                       </>
                     )}
                   </div>
@@ -204,6 +216,7 @@ export function EventList() {
           })}
         </div>
       )}
+      {surveying && <DataCredit />}
     </div>
   )
 }

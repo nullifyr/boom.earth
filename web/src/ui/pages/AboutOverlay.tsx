@@ -48,8 +48,7 @@ export function AboutOverlay() {
           <Rule index="01">METHOD</Rule>
           <p className={s.p}>
             We compare a moving shock wave, a localized sound and seismic motion. The browser reconstructs the
-            estimated wavefront using temperature and wind layers from NOAA GFS. The map uses a reference height
-            of 800 metres. Your terrain and local weather can shift the arrival. Selected recordings are filtered,
+            estimated wavefront using temperature and wind layers from NOAA GFS. The map uses the elevation of each model’s origin. Your terrain and local weather can shift the arrival. Selected recordings are filtered,
             50 seconds long and played at 12 times their recorded speed. Playback of ground motion is a sonification.
           </p>
           <p className={s.p}>
@@ -62,6 +61,13 @@ export function AboutOverlay() {
 
         <section className={s.section}>
           <Rule index="02">WHAT THE LABELS MEAN</Rule>
+          <p className={s.p}>
+            Nearby tracks can be alternative fits to one sound. We group them when times, locations, headings
+            and recording sites agree. You can inspect each original fit. North America is experimental.
+            Its boom count requires at least five direct picks, pressure at two sites at least 2.5 km apart,
+            and a log likelihood ratio of 25 or more. If most direct picks come from the Alaska Volcano
+            Observatory, both pressure sites must be outside that network. These filters can miss real booms.
+          </p>
           <div className={s.verdictGrid}>
             {Object.values(VERDICT_META).map((m) => (
               <div key={m.verdict} className={s.verdictCard}>

@@ -31,7 +31,17 @@ function snapshot(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), snapshot()],
+  // Remove this scoped adapter once Fiber constructs a Timer itself.
+  plugins: [react(), snapshot(), {
+    name: 'fiber-timer',
+    enforce: 'pre',
+    resolveId(id, importer) {
+      if (id === 'three' && importer?.includes('/@react-three/fiber/dist/')) {
+        return path.resolve(import.meta.dirname, 'src/lib/fiberThree.ts')
+      }
+    },
+  }],
+  optimizeDeps: { exclude: ['@react-three/fiber'] },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),

@@ -149,13 +149,14 @@ export function filterCatalogEvents(
 ): CatalogEventSummary[] {
   const q = searchText.trim().toLowerCase()
   return events.filter((ev) => {
+    if (ev.groupedUnder) return false
     if (place.radiusKm > 0) {
       const d = haversineKm({ lat: place.lat, lon: place.lon }, { lat: ev.anchor_lat, lon: ev.anchor_lon })
       if (d > place.radiusKm && !estimate(ev,place).local) return false
     }
     if (verdictFilter === 'booms' && ev.verdict !== 'sonic_boom' && ev.verdict !== 'likely_boom') return false
     if (verdictFilter === 'quakes' && ev.verdict !== 'earthquake') return false
-    if (verdictFilter === 'other' && ev.verdict !== 'not_a_boom') return false
+    if (verdictFilter === 'other' && ev.verdict !== 'unresolved' && ev.verdict !== 'not_a_boom') return false
     if (q && place.id === 'all') {
       const hay = `${ev.id} ${ev.day} ${ev.region} ${ev.verdict} ${ev.classification} ${ev.matched_ac_type ?? ''}`.toLowerCase()
       if (!hay.includes(q)) return false
@@ -207,6 +208,8 @@ export function verdictRank(v: CatalogVerdict): number {
       return 2
     case 'not_a_boom':
       return 3
+    case 'unresolved':
+      return 4
   }
 }
 
@@ -272,6 +275,7 @@ export const useApp = create<AppState>((set, get) => ({
     })
     set({
       selectedPlace: place,
+      verdictFilter: 'all',
       selectedEventId: null,
       replayPlaying: false,
       view: openExplore ? 'explore' : get().view,
@@ -322,7 +326,7 @@ export const useApp = create<AppState>((set, get) => ({
       set({selectedReplay: ev})
       if (ev && get().selectedEventId === summary.id) {
         const bounds = computeCarpetBounds(ev)
-        const isBoom = ev.verdict === 'sonic_boom' || ev.verdict === 'likely_boom'
+        const isBoom = ev.classification === 'supersonic'
         replayClock.configure({
           eventId: ev.id,
           eventEpochMs: Date.parse(ev.t_utc),
@@ -412,7 +416,7 @@ export const useApp = create<AppState>((set, get) => ({
     if (!st.catalog) return
     const filtered = filterCatalogEvents(st.catalog.events, st.selectedPlace, st.verdictFilter, st.searchText)
     if (filtered.length === 0) return
-    const idx = filtered.findIndex((e) => e.id === st.selectedEventId)
+    const idx = filtered.findIndex(e => e.id === st.selectedEventId || e.relatedFits?.includes(st.selectedEventId ?? ''))
     const nextIdx = idx < 0 ? 0 : (idx + delta + filtered.length) % filtered.length
     await get().openEvent(filtered[nextIdx].id)
   },

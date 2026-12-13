@@ -46,7 +46,7 @@ export function reducedTimeWindow(
  * distance (km) from anchor for earthquakes and point blasts.
  */
 export function pickDistanceKm(ev: PublishedEvent, pick: Pick<EventPick, 'lat' | 'lon'>): number {
-  const isBoom = ev.verdict === 'sonic_boom' || ev.verdict === 'likely_boom'
+  const isBoom = ev.classification === 'supersonic'
   if (isBoom && ev.track_pts.length >= 2) {
     const p0 = ev.track_pts[0]
     const p1 = ev.track_pts[ev.track_pts.length - 1]

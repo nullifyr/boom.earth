@@ -15,6 +15,18 @@ import { STATION_HOVER_ANCHOR_ID } from './SensorField'
 import type { Anchor, GlobeRuntime } from './runtime'
 import s from './GlobeCanvas.module.css'
 
+function hideCallout(root: HTMLDivElement | null, titleEl: HTMLSpanElement | null, metaEl: HTMLSpanElement | null) {
+  if (!root || root.style.opacity === '0') return
+  root.style.opacity = '0'
+  root.removeAttribute('data-flip')
+  root.removeAttribute('data-compact')
+  root.removeAttribute('data-below')
+  root.removeAttribute('data-tone')
+  root.style.removeProperty('--label-center')
+  if (titleEl) titleEl.textContent = ''
+  if (metaEl) metaEl.textContent = ''
+}
+
 function applyCallout(
   root: HTMLDivElement | null,
   titleEl: HTMLSpanElement | null,
@@ -27,14 +39,14 @@ function applyCallout(
 ) {
   if (!root || !titleEl || !metaEl) return
   if (!anchor || !anchor.visible) {
-    root.style.opacity = '0'
+    hideCallout(root, titleEl, metaEl)
     return
   }
   const margin = 24
   const maxX = Math.max(margin + 40, vpW - rightInset - margin)
   const inBounds = anchor.x >= margin && anchor.x <= maxX && anchor.y >= topInset && anchor.y <= vpH - 28
   if (!inBounds) {
-    root.style.opacity = '0'
+    hideCallout(root, titleEl, metaEl)
     return
   }
 
@@ -46,6 +58,8 @@ function applyCallout(
   if (narrow) {
     const center = Math.min(maxX - 104, Math.max(margin + 104, anchor.x))
     root.style.setProperty('--label-center', (center - anchor.x).toFixed(1) + 'px')
+  } else {
+    root.style.removeProperty('--label-center')
   }
   root.dataset.below = anchor.y < topInset + 96 ? '1' : '0'
   root.dataset.tone = anchor.tone
@@ -87,13 +101,18 @@ export function GlobeOverlay({ runtime }: { runtime: GlobeRuntime }) {
       const pEl = placeRef.current
       if (pEl && placeTitle.current && placeMeta.current) {
         if (crowded || !pAnchor || !pAnchor.visible || pAnchor.x > w - rightInset - 24 || pAnchor.x < 24 || pAnchor.y < topInset || pAnchor.y > h - 30) {
-          pEl.style.opacity = '0'
+          hideCallout(pEl, placeTitle.current, placeMeta.current)
         } else {
           pEl.style.transform = `translate3d(${pAnchor.x.toFixed(1)}px, ${pAnchor.y.toFixed(1)}px, 0)`
           pEl.style.opacity = '1'
           pEl.dataset.flip = pAnchor.x > (w - rightInset) / 2 ? '1' : '0'
-          pEl.dataset.compact = w - rightInset < 510 ? '1' : '0'
-          pEl.style.setProperty('--label-center', (Math.min(w-rightInset-120,Math.max(120,pAnchor.x))-pAnchor.x).toFixed(1)+'px')
+          const narrow = w - rightInset < 510
+          pEl.dataset.compact = narrow ? '1' : '0'
+          if (narrow) {
+            pEl.style.setProperty('--label-center', (Math.min(w-rightInset-120,Math.max(120,pAnchor.x))-pAnchor.x).toFixed(1)+'px')
+          } else {
+            pEl.style.removeProperty('--label-center')
+          }
           if (placeTitle.current.textContent !== pAnchor.title) placeTitle.current.textContent = pAnchor.title
           if (placeMeta.current.textContent !== pAnchor.meta) placeMeta.current.textContent = pAnchor.meta
         }

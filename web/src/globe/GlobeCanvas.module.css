@@ -188,6 +188,14 @@
   max-width: min(210px, 84vw);
 }
 .callout[data-compact='1'] .calloutLeader { display: none; }
+.callout[data-compact='1'] .calloutBox {
+  /* Absolutely positioned inside a zero-width map anchor. */
+  width: max-content;
+  font-size: var(--fs-meta);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.callout[data-compact='1'] .calloutName { font-size: var(--fs-meta); }
 .anchor[data-compact='1'] .coord { top: 22px; }
 .anchor[data-compact='1'] .coordTitle, .anchor[data-compact='1'] .coordMeta {
   text-overflow: ellipsis;

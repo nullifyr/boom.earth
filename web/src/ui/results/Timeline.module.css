@@ -7,7 +7,7 @@
   position: fixed;
   left: calc(var(--bezel-inset) + var(--margin) + env(safe-area-inset-left, 0px));
   right: calc(var(--bezel-inset) + var(--panel-w) + 20px + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--bezel-inset) + 14px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--bezel-inset) + var(--timeline-gap) + env(safe-area-inset-bottom, 0px));
   height: 138px;
   z-index: var(--z-panel);
   display: flex;

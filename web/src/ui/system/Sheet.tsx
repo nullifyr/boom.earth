@@ -26,8 +26,10 @@ export function Sheet({ children, className }: { children: ReactNode; className?
       const stacked = isStacked(window.innerWidth, window.innerHeight)
       const rect = el.getBoundingClientRect()
       if (stacked) {
+        document.documentElement.style.setProperty('--panel-height', rect.height + 'px')
         useApp.getState().setUiInsets({ right: 0, bottom: rect.height })
       } else {
+        document.documentElement.style.removeProperty('--panel-height')
         useApp.getState().setUiInsets({ right: rect.width })
       }
     }
@@ -37,6 +39,7 @@ export function Sheet({ children, className }: { children: ReactNode; className?
     window.addEventListener('resize', update)
     return () => {
       ro.disconnect()
+      document.documentElement.style.removeProperty('--panel-height')
       window.removeEventListener('resize', update)
       if (isStacked(window.innerWidth, window.innerHeight)) {
         useApp.getState().setUiInsets({ right: 0, bottom: 0 })

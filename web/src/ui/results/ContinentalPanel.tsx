@@ -37,7 +37,7 @@ export function ContinentalPanel() {
               .map(([day, entry]) => (
                 <option value={day} key={day}>
                   {entry.first.slice(0, 16).replace('T', ' ')} · {entry.events}{' '}
-                  {entry.events === 1 ? 'event' : 'events'}
+                  {entry.events === 1 ? 'fit' : 'fits'}
                 </option>
               ))}
           </select>
@@ -71,11 +71,16 @@ export function ContinentalPanel() {
             : 'The network sampled this period. Coverage at your location can vary.'}
         </p>
       )}
-      <p>
-        Dots mark one-degree cells with recordings. Select an event to replay it. Sparse coverage can hide a boom.
-      </p>
       <details>
-        <summary>How to read this sample</summary>
+        <summary>Experimental survey · How to read this sample</summary>
+        <p>Unresolved signals stay available for review.</p>
+        <p>
+          The menu counts original fits. Close alternatives appear as one event. We count a possible boom only
+          when at least five direct picks, separated pressure sites and a strong model comparison support it.
+          Signals dominated by the Alaska Volcano Observatory need independent pressure evidence.
+          A station network alone cannot identify the source.
+        </p>
+        <p>Dots mark one-degree cells with recordings. Sparse coverage can hide a boom.</p>
         <p>
           {Math.round(sample.hours).toLocaleString()} station-hours across {sample.cells.length.toLocaleString()}{' '}
           cells. Each displayed minute has a recording at its midpoint at five or more sites across the survey.

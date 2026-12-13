@@ -50,12 +50,13 @@
 }
 
 .sceneRow {
-  color: var(--bone-2);
+  margin-top: 6px;
+  color: var(--bone);
   font-size: var(--fs-meta);
 }
 
 .dim {
-  color: var(--bone-3);
+  color: var(--bone-2);
 }
 
 .warn {
@@ -69,7 +70,7 @@
 
 /* Keep BR sub-solar + altitude readout above the desktop Timeline strip in explore & event views */
 .aboveTimeline {
-  --corner-bottom: calc(var(--bezel-inset) + var(--timeline-h, 136px) + 12px + env(safe-area-inset-bottom, 0px));
+  --corner-bottom: calc(var(--bezel-inset) + var(--timeline-gap) + var(--timeline-h, 138px) + 12px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (max-width: 960px) {
@@ -82,15 +83,18 @@
   .panelOpen {
     --corner-right: calc(var(--bezel-inset) + var(--margin) + env(safe-area-inset-right, 0px));
   }
-  .sceneRow { margin-top: 13px; }
+  .sceneRow {
+    margin-top: 16px;
+    max-width: calc(100vw - 2 * var(--margin));
+    font-size: var(--fs-micro);
+  }
   .blCorner {
     --corner-bottom: calc(var(--bezel-inset) + var(--panel-height, 69dvh) + 10px);
-    background: color-mix(in srgb, var(--ink-1) 78%, transparent);
-    padding: 3px 6px;
+    padding: 0;
     font-size: 10px;
   }
+  .brCorner:not(.panelOpen) { display: none; }
   .brCorner {
-    visibility: hidden;
-    pointer-events: none;
+    --corner-bottom: calc(var(--bezel-inset) + var(--panel-height, 54dvh) + 10px + env(safe-area-inset-bottom, 0px));
   }
 }

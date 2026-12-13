@@ -32,20 +32,28 @@ function laneYFrac(v: CatalogEventSummary['verdict']): number {
       return 0.2
     case 'earthquake':
       return 0.5
+    case 'unresolved':
     case 'not_a_boom':
       return 0.7
   }
 }
 
-/** The end label is an inclusive UTC date, even for MST-owned bundles. */
+/** Prefer exact owner-day boundaries. Older catalogs carry only inclusive UTC labels. */
 export function catalogWindow(catalog: CatalogIndex | null) {
   if (catalog) {
-    const t0 = Date.parse(`${catalog.window_start_day}T00:00:00Z`)
-    const t1 = Date.parse(`${catalog.window_end_day}T00:00:00Z`) + MS_PER_DAY
+    const first = catalog.days[0], last = catalog.days.at(-1)
+    const start = first?.day === catalog.window_start_day ? first.day_start_utc : undefined
+    const t0 = Date.parse(start ?? `${catalog.window_start_day}T00:00:00Z`)
+    const end = last?.day === catalog.window_end_day ? last.day_end_utc : undefined
+    const t1 = end ? Date.parse(end) : Date.parse(`${catalog.window_end_day}T00:00:00Z`) + MS_PER_DAY
     if (Number.isFinite(t0) && Number.isFinite(t1) && t1 > t0) return { t0, t1 }
   }
   const t1 = Date.now()
   return { t0: t1 - 7 * MS_PER_DAY, t1 }
+}
+
+export function regionIncludes(selected: string, region: string) {
+  return !selected || selected === 'all' || selected === region
 }
 
 export function coverageStatus(frac: number | null) {
@@ -168,7 +176,7 @@ export function Timeline() {
       const m = midnights[i]
       const x = X(m.ms)
       dayLines.push(`M${f(x)} 0V${f(h)}`)
-      if (i % stepDays === 0) {
+      if (i % stepDays === 0 && x < w - 55) {
         dayLabels.push({
           x,
           key: String(m.ms),
@@ -225,7 +233,7 @@ export function Timeline() {
     }
     const uptimeByDay = new Map<number, { sum: number; n: number }>()
     for (const cov of Object.values(coverageByKey)) {
-      if (selectedPlace.region && cov.region !== selectedPlace.region) continue
+      if (!regionIncludes(selectedPlace.region, cov.region)) continue
       for (const cd of cov.days) {
         const start = dayStarts.get(`${cov.region}:${cd.day}`) ?? Date.parse(`${cd.day}T00:00:00Z`)
         const acc = uptimeByDay.get(start) ?? { sum: 0, n: 0 }
@@ -312,7 +320,7 @@ export function Timeline() {
 
   const selectedX = useMemo(() => {
     if (!selectedEventId || !size.w) return null
-    const ev = events.find((e) => e.id === selectedEventId)
+    const ev = events.find(e => e.id === selectedEventId || e.relatedFits?.includes(selectedEventId))
     if (!ev) return null
     const ms = Date.parse(ev.t_utc)
     if (!Number.isFinite(ms)) return null
@@ -471,7 +479,7 @@ export function Timeline() {
                   <span>
                     {hover.ev.verdict === 'sonic_boom' || hover.ev.verdict === 'likely_boom'
                       ? `MACH ${hover.ev.mach.toFixed(2)} · ${hover.ev.n_picks} PICKS · LLR ${hover.ev.llr.toFixed(1)}`
-                      : `${hover.ev.classification.toUpperCase()} · ${hover.ev.n_picks} PICKS`}
+                      : `${VERDICT_META[hover.ev.verdict].shortLabel} · ${hover.ev.n_picks} PICKS`}
                   </span>
                 </div>
               </>

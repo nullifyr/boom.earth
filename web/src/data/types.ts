@@ -3,7 +3,7 @@
  * and `boom_core::PublishManifest`.
  */
 
-export type CatalogVerdict = 'sonic_boom' | 'likely_boom' | 'not_a_boom' | 'earthquake'
+export type CatalogVerdict = 'sonic_boom' | 'likely_boom' | 'not_a_boom' | 'earthquake' | 'unresolved'
 
 export type StationKind = 'pressure' | 'seismic' | 'other'
 
@@ -40,6 +40,10 @@ export interface PublishManifest {
 }
 
 export interface CatalogEventSummary {
+  /** Display-only interpretation. All original fits remain addressable by ID. */
+  groupedUnder?: string
+  relatedFits?: string[]
+  screeningReason?: string
   model?: import("./arrival").ArrivalModel
   id: string
   region: string

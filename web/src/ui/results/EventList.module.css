@@ -195,3 +195,23 @@
   color: var(--bone-3);
   line-height: 1.6;
 }
+
+.survey { gap: 12px; padding-top: 14px; }
+.sampleSummary { display: grid; gap: 5px; }
+.sampleSummary h2 {
+  margin: 0;
+  font: 510 26px/1.05 var(--font-sans);
+  letter-spacing: var(--track-display);
+}
+.sampleSummary span {
+  color: var(--bone-2);
+  font-size: 14px;
+}
+
+@media (max-width: 550px) {
+  .survey { gap: 9px; padding: 8px 14px 24px; }
+  .survey .placeChips { flex-wrap: nowrap; overflow-x: auto; }
+  .survey .placeChip { flex: none; }
+  .sampleSummary h2 { font-size: 22px; }
+  .sampleSummary span { font-size: 13px; }
+}
