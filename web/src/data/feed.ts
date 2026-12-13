@@ -2,11 +2,13 @@ import { create } from 'zustand'
 import { useApp } from '@/state/store'
 import { adaptWeek, type Week } from './week'
 import { baseDigest, loadSnapshot, readBounded, verifiedAsset, type Snapshot } from './snapshot'
+import { chooseSurvey, continent, parseSurvey, usesContinentalSurvey, type SurveyIndex } from './continental'
 import type { NamedPlace } from './places'
 
 export type Stage = 'first'|'more'|'best'
 export interface Progress {
   flightIndex?:string
+  northAmerica?:string
   state: 'waiting'|'checking'|'preliminary'|'closed'|'delayed'|'gap'|'archive'
   issued: string
   expires?: string
@@ -31,6 +33,7 @@ interface Index {
   retired:string[]; successors:Record<string,string[]>
 }
 interface Feed {
+  survey?:SurveyIndex; surveyDigest?:string;
   head: Head|null; failed:boolean; checking:boolean; browsing:boolean; offset:number
   error:string; newer:string[]; retired:boolean
 }
@@ -43,6 +46,7 @@ export function parseHead(raw:string,kind:Week['kind']):Head {
   const h:Head=JSON.parse(raw)
   const s=h.status
   if(h.schema!=='boom.head/1'||kind!==h.kind||!Number.isSafeInteger(h.revision)||h.revision<1||
+    (s.northAmerica!==undefined && !hash(s.northAmerica))||
     (s.flightIndex!==undefined && !hash(s.flightIndex))||!hash(h.snapshot)||!hash(h.index)||!validTime(s.issued)||!['waiting','checking','preliminary','closed','delayed','gap','archive'].includes(s.state)||
     ![s.expires,s.observationsThrough,s.analyzedThrough,s.from,s.to,s.nextCheck].every(v=>v==null||validTime(v))||
     (s.nextCheck && (!s.expires||Date.parse(s.nextCheck)>Date.parse(s.expires)||Date.parse(s.nextCheck)<=Date.parse(s.issued)))||
@@ -94,7 +98,7 @@ export function refresh() {
     if(st.view!=='event'&&!useFeed.getState().browsing && st.snapshot?.digest!==next.digest) install(next)
     useFeed.setState({head:h,offset,failed:false})
     const id=st.selectedEventId
-    if(id && st.snapshot?.digest!==next.digest && prev?.index===h.index) await lineage(id,h)
+    if(id && st.snapshot?.week.region!=='na' && st.snapshot?.digest!==next.digest && prev?.index===h.index) await lineage(id,h)
   })().catch(()=>{useFeed.setState({failed:true})}).finally(()=>{
     active=undefined
     useFeed.setState({checking:false})
@@ -111,6 +115,7 @@ function dayAt(t:number) {
   return new Date(t-7*3600000).toISOString().slice(0,10)
 }
 export async function search(place:NamedPlace) {
+  if (usesContinentalSurvey(place) && useApp.getState().dataSource==='public') return browseContinent(place)
   if (place.id==='all' && place.when==null && archiveInfo) return browseArchive()
   const token=++generation
   useFeed.setState({error:'',browsing:true})
@@ -160,6 +165,7 @@ export async function openOriginal(digest:string,id:string) {
     if(!packet.entries.has(id)) throw Error('Unknown event')
     if(token!==generation) return
     install(packet)
+    if(packet.week.region==='na') useApp.getState().selectPlace(continent)
     await useApp.getState().openEvent(id)
   } catch {
     if(token===generation) useFeed.setState({browsing:false,error:'This original interpretation is unavailable.'})
@@ -238,6 +244,40 @@ export async function browseArchive(recent=false) {
     if(token!==generation) return
     install(packets.length===1?packets[0]:combine(packets))
     useApp.getState().selectPlace({id:'all',name:'All events',lat:32.2226,lon:-110.9747,tz:'America/Phoenix',region:'all',radiusKm:0})
+  } catch(e) {
+    if(token===generation) useFeed.setState({browsing:false,error:(e as Error).message})
+  }
+}
+
+let surveyCache:{key:string;value:SurveyIndex}|undefined
+
+export async function browseContinent(place=continent,day?:string) {
+  const token=++generation
+  const base=latest??useApp.getState().snapshot
+  if(!base) return
+  latest??=base
+  useFeed.setState({error:'',browsing:true})
+  try {
+    if(!useFeed.getState().head) await refresh()
+    const key=useFeed.getState().head?.status.northAmerica
+    if(!key) throw Error('North American observations are not available yet.')
+    if(surveyCache?.key!==key) {
+      const bytes=await verifiedAsset(root,key,'json')
+      surveyCache={key,value:parseSurvey(new TextDecoder().decode(bytes))}
+    }
+    const survey=surveyCache.value
+    const chosen=chooseSurvey(survey,place.when,day)
+    const found=await loadSnapshot(survey.days[chosen].key,root)
+    if(found.kind!==base.kind||found.week.region!=='na'||found.week.days.length!==1||found.week.days[0].day!==chosen.slice(0,10)||
+      !found.week.days[0].survey) throw Error('Invalid regional survey')
+    if(token!==generation) return
+    const sample=found.week.days[0].survey
+    const entry=survey.days[chosen]
+    if(sample.first!==entry.first||sample.through!==entry.through||sample.reporting!==entry.reporting||
+       sample.pressure!==entry.pressure||found.catalog.events.length!==entry.events) throw Error('Survey summary differs from observations.')
+    useFeed.setState({survey,surveyDigest:key,newer:[],retired:false})
+    install(found)
+    useApp.getState().selectPlace({...place,region:'na'})
   } catch(e) {
     if(token===generation) useFeed.setState({browsing:false,error:(e as Error).message})
   }

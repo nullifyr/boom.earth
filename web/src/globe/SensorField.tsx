@@ -11,6 +11,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, PerspectiveCamera, Vector3, Vector2, Raycaster, Sphere } from 'three'
 import type { CatalogEventSummary, EventPick, StationEntry } from '@/data/types'
+import { atAnchor } from '@/data/continental'
 import { locationPoint } from '@/data/local'
 import { search } from '@/data/feed'
 import { latLonToWorld, worldToLatLon } from '@/lib/geo'
@@ -39,6 +40,7 @@ interface RenderedPoint {
   pick?: EventPick
   quietCrossKm?: number
   catalogEvent?: CatalogEventSummary
+  sample?: {sites:number;pressure:number;hours:number}
 }
 
 function eventOverviewState(verdict: CatalogEventSummary['verdict']): number {
@@ -53,6 +55,7 @@ export function SensorField() {
   const { gl, camera } = useThree()
   const stationsByRegion = useApp((s) => s.stationsByRegion)
   const catalog = useApp((s) => s.catalog)
+  const survey = useApp(s=>s.snapshot?.week.days[0]?.survey)
   const event = useApp(selectSelectedEvent)
   const hoveredSite = useApp((s) => s.hoveredStationSite)
 
@@ -123,7 +126,14 @@ export function SensorField() {
       return [...bySite.values()]
     }
 
-    const out: RenderedPoint[] = [...bySite.values()]
+    const out: RenderedPoint[] = survey ? [] : [...bySite.values()]
+    if (survey) {
+      for(const [south,west,sites,pressure,hours] of survey.cells) {
+        const lat=south+.5,lon=west+.5,world=latLonToWorld(lat,lon,STATION_LIFT)
+        const key='cell-'+south+'-'+west
+        out.push({key,site:key,kind:'cell',lat,lon,world,normal:world.clone().normalize(),stateCode:0,sample:{sites,pressure,hours}})
+      }
+    }
     if (catalog) {
       for (const ev of catalog.events) {
         const world = latLonToWorld(ev.anchor_lat, ev.anchor_lon, EVENT_MARK_LIFT)
@@ -141,7 +151,7 @@ export function SensorField() {
       }
     }
     return out
-  }, [stationsByRegion, catalog, event])
+  }, [stationsByRegion, catalog, event, survey])
 
   const { geometry, stateAttr, hoverAttr, pulseAttr } = useMemo(() => {
     const n = Math.max(1, list.length)
@@ -375,7 +385,7 @@ export function SensorField() {
           anchor.y = (-tmp.ndc.y * 0.5 + 0.5) * H
           if (hoveredItem.catalogEvent) {
             const ev = hoveredItem.catalogEvent
-            const tz = st.selectedPlace.tz
+            const tz = atAnchor(ev,st.selectedPlace)
             const label =
               ev.verdict === 'sonic_boom'
                 ? `SONIC BOOM · MACH ${ev.mach.toFixed(2)}`
@@ -392,6 +402,11 @@ export function SensorField() {
                 : ev.verdict === 'earthquake'
                   ? 'ice'
                   : 'bone'
+          } else if (hoveredItem.sample) {
+            const sample=hoveredItem.sample
+            anchor.title = sample.sites+' REPORTING '+(sample.sites===1?'SITE':'SITES')
+            anchor.meta = sample.pressure+' PRESSURE · '+sample.hours.toFixed(1)+' SITE H'
+            anchor.tone = 'ice'
           } else if (hoveredItem.pick) {
             const p = hoveredItem.pick
             anchor.title = `${p.site} · ${p.phase.toUpperCase()}`

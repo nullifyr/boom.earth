@@ -15,7 +15,17 @@ type EventRow = Pick<PublishedEvent, 'classification' | 'verdict' | 't_utc' | 'i
     clips?: Record<string, string>
     quiet: [string, number, number, number][]
   }
+export interface Survey {
+  reporting:number
+  pressure:number
+  first:string
+  through:string
+  hours:number
+  windows:[number,number][]
+  cells:[number,number,number,number,number][]
+}
 interface Day {
+  survey?:Survey
   day: string; start: string; end: string; reporting: number; status: string
   coverage: CoverageDay | null; events: EventRow[]
 }
@@ -57,6 +67,14 @@ export function parseWeek(body: string): Week {
     check(Date.parse(d.end) - Date.parse(d.start) === 86400000 && (!last || Date.parse(d.start) === last))
     check(d.start.startsWith(d.day) && Array.isArray(d.events) && (d.status !== 'gap' || d.events.length === 0))
     last = Date.parse(d.end)
+    if (d.survey) {
+      const s=d.survey
+      check(w.region==='na' && time(s.first) && time(s.through) && s.reporting===d.reporting && count(s.pressure) && s.pressure<=s.reporting)
+      check(Number.isFinite(s.hours)&&s.hours>=0 && s.hours<=s.reporting*24+1)
+      check(Array.isArray(s.windows) && s.windows.every(([a,b])=>count(a)&&count(b)&&a<b&&b<=1440))
+      check(Array.isArray(s.cells) && s.cells.length<=10000 && s.cells.every(([y,x,n,p,h])=>coord(y,x)&&count(n)&&count(p)&&n>=p&&Number.isFinite(h)&&h>=0))
+      check(s.cells.reduce((sum,c)=>sum+c[2],0)===s.reporting)
+    }
     if (d.coverage !== null) {
       const c = d.coverage, f = c.median_uptime_frac
       check(c.day === d.day && [c.n_channels_live,c.n_pressure_live,c.n_seismic_live].every(count))

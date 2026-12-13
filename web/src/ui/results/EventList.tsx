@@ -1,4 +1,6 @@
-import { archiveInfo, browseArchive, search, useFeed } from '@/data/feed'
+import { atAnchor, coordinates } from '@/data/continental'
+import { ContinentalPanel } from './ContinentalPanel'
+import { archiveInfo, browseArchive, browseContinent, search, useFeed } from '@/data/feed'
 import { ProgressPanel } from './Progress'
 import { arrivalLabel } from '@/data/local'
 import { DataCredit } from '@/ui/system/DataCredit'
@@ -53,6 +55,8 @@ export function EventList() {
     return { sonic, likely, quake, other, totalBooms: sonic + likely }
   }, [placeEvents])
 
+  const na=useFeed(s=>s.head?.status.northAmerica)
+  const surveying=catalog?.regions[0]==='na'
   const archiveError=useFeed(s=>s.error)
   const daysLabel = catalog ? `${catalog.total_days} days` : '7 days'
 
@@ -63,39 +67,40 @@ export function EventList() {
           <Glyph name="arrow-left" size={12} /> OVERVIEW
         </Button>
         <span className={s.windowLine}>
-          {catalog ? `${catalog.window_start_day} → ${catalog.window_end_day}` : '—'}
+          {surveying ? 'PRELIMINARY · UTC' : catalog ? `${catalog.window_start_day} → ${catalog.window_end_day}` : '—'}
         </span>
       </div>
 
       <div className={s.placeChips} role="group" aria-label="Filter by place">
+        {na && <button type="button" className={cx(s.placeChip,surveying&&s.placeChipActive)} onClick={()=>void browseContinent()}>North America</button>}
         {PRESET_PLACES.map((p) => (
           <button
             key={p.id}
             type="button"
-            className={cx(s.placeChip, selectedPlace.id === p.id && s.placeChipActive)}
+            className={cx(s.placeChip, !surveying && selectedPlace.id === p.id && s.placeChipActive)}
             onClick={() => {
               if (p.id==='all' && archiveInfo) void browseArchive()
               else if (selectedPlace.when==null && catalog && catalog.total_days>7) useApp.getState().selectPlace(p)
               else void search({...p,when:selectedPlace.when})
             }}
           >
-            {p.name}
+            {surveying && p.id==='all' ? 'Southwest archive' : p.name}
           </button>
         ))}
       </div>
 
-      <ProgressPanel events={placeEvents} />
-      {archiveInfo && catalog && catalog.total_days<archiveInfo.days && <Button variant="ghost" size="sm" onClick={()=>void browseArchive()}>
+      {surveying ? <ContinentalPanel /> : <ProgressPanel events={placeEvents} />}
+      {!surveying && archiveInfo && catalog && catalog.total_days<archiveInfo.days && <Button variant="ghost" size="sm" onClick={()=>void browseArchive()}>
         BROWSE ALL {archiveInfo.events} ARCHIVED EVENTS · {archiveInfo.days} DAYS
       </Button>}
       {archiveError && <p role="status">{archiveError}</p>}
-      <Rule index="01">IN THIS ARCHIVE</Rule>
+      <Rule index="01">{surveying?'IN THIS SAMPLE':'IN THIS ARCHIVE'}</Rule>
 
       <h2 className={s.headline}>
         {catalog ? <>
           {counts.totalBooms} boom {counts.totalBooms === 1 ? 'candidate' : 'candidates'}{' '}
           {selectedPlace.id === 'all' ? 'across the array' : 'near ' + selectedPlace.name}{' '}
-          in <em className={s.accent}>{daysLabel}</em> of observations.
+          {surveying ? 'during the sampled intervals.' : <>in <em className={s.accent}>{daysLabel}</em> of observations.</>}
         </> : 'Observations unavailable.'}
       </h2>
 
@@ -144,7 +149,7 @@ export function EventList() {
 
       {filtered.length === 0 ? (
         <p className={s.empty}>
-          No listed results in this filter. Try &ldquo;All Events&rdquo; or switch verdict lane.
+          {surveying ? 'No listed events here. Choose another time window or view all North America.' : 'No listed results in this filter. Try “All Events” or switch verdict lane.'}
         </p>
       ) : (
         <div className={s.list}>
@@ -157,7 +162,7 @@ export function EventList() {
                 { lat: ev.anchor_lat, lon: ev.anchor_lon },
               ),
             )
-            const tz = selectedPlace.tz
+            const tz = atAnchor(ev,selectedPlace)
             const aria = `${meta.title}, ${fmtLocalDayShort(ev.t_utc, tz)} ${fmtLocalClock(ev.t_utc, tz, false)}, ${ev.n_picks} stations${isBoom ? `, Mach ${ev.mach.toFixed(2)}` : ''}`
 
             return (
@@ -174,6 +179,7 @@ export function EventList() {
                     <span className={s.rowVerdict}>{meta.title}</span>
                     {ev.corroboration_status === 'corroborated' ? <Tag tone="default">ADS-B</Tag> : null}
                   </div>
+                  {surveying && <div className={s.rowTime}>{coordinates(ev)}</div>}
                   {selectedPlace.id !== 'all' && <div className={s.rowTime}>{arrivalLabel(ev,selectedPlace)}</div>}
                   <div className={s.rowTime}>
                     {fmtLocalDayShort(ev.t_utc, tz)} · {fmtLocalClock(ev.t_utc, tz, true)}{' '}
@@ -183,12 +189,11 @@ export function EventList() {
                     {isBoom ? (
                       <>
                         MACH {ev.mach.toFixed(2)} · HDG {Math.round(ev.heading_deg)}
-                        <span data-unit>°</span> {compassLabel(ev.heading_deg)} · {distKm}{' '}
-                        <span data-unit>km</span> · {ev.n_picks} PICKS
+                        <span data-unit>°</span> {compassLabel(ev.heading_deg)}{(!surveying || selectedPlace.id!=='all') && <> · {distKm} km</>} · {ev.n_picks} PICKS
                       </>
                     ) : (
                       <>
-                        {ev.classification} · {distKm} <span data-unit>km</span> · {ev.n_picks} PICKS
+                        {ev.classification}{(!surveying || selectedPlace.id!=='all') && <> · {distKm} km</>} · {ev.n_picks} PICKS
                       </>
                     )}
                   </div>

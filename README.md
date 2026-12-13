@@ -1,6 +1,6 @@
 # boom.earth
 
-[boom.earth](https://boom.earth) helps people in the Southwest investigate a loud sound. Search a place and time, inspect a reconstruction and compare nearby observations. A candidate is an interpretation. A quiet result can reflect a gap in coverage.
+[boom.earth](https://boom.earth) helps people investigate a loud sound. It offers a Southwest archive and a preliminary North America survey. Choose North America to see recorded UTC windows and the number of reporting sites in each sample. Search a place and time, inspect a reconstruction and compare nearby observations. A candidate is an interpretation. A quiet result can reflect a gap in coverage.
 
 This repository contains the browser application, [packet format](FORMAT.md), [independent detection and inversion solver](reference/README.md) and synthetic examples. LANScapes operates the separate collection, computation and storage systems. All included examples run without a production account.
 

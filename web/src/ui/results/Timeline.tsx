@@ -55,9 +55,11 @@ export function coverageStatus(frac: number | null) {
 
 export function Timeline() {
   const catalog = useApp((st) => st.catalog)
+  const survey = useApp((st) => st.snapshot?.week.days[0]?.survey)
   const bundles = useApp((st) => st.bundlesByRelPath)
   const coverageByKey = useApp((st) => st.coverageByKey)
   const selectedPlace = useApp((st) => st.selectedPlace)
+  const orbital = !!survey && selectedPlace.id==='all'
   const verdictFilter = useApp((st) => st.verdictFilter)
   const searchText = useApp((st) => st.searchText)
   const selectedEventId = useApp((st) => st.selectedEventId)
@@ -113,7 +115,9 @@ export function Timeline() {
     [catalog, selectedPlace, verdictFilter, searchText],
   )
 
-  const windowRange = useMemo(() => catalogWindow(catalog), [catalog])
+  const windowRange = useMemo(() => survey
+    ? {t0: Date.parse(survey.first), t1: Date.parse(survey.through)}
+    : catalogWindow(catalog), [catalog, survey])
 
   const span = Math.max(1, windowRange.t1 - windowRange.t0)
   const tz = selectedPlace.tz
@@ -131,7 +135,7 @@ export function Timeline() {
     const sunBuckets = new Map<number, string[]>()
     const steps = Math.min(800, Math.max(24, Math.ceil(span / SUN_STEP_MS)))
     const dt = span / steps
-    for (let i = 0; i < steps; i++) {
+    for (let i = 0; !orbital && i < steps; i++) {
       const tm = t0 + (i + 0.5) * dt
       const elev = sunElevationDeg(selectedPlace.lat, selectedPlace.lon, tm)
       const d = daylightFactor(elev)
@@ -146,9 +150,19 @@ export function Timeline() {
     }
 
     // 2. DST-safe local midnight day boundaries
-    const midnights = localMidnightsInRange(t0, t1, tz)
+    const midnights = survey ? [] : localMidnightsInRange(t0, t1, tz)
     const dayLines: string[] = []
     const dayLabels: Array<{ x: number; label: string; key: string }> = []
+    if (survey) {
+      const minutes = span / 60000
+      const step = [1, 5, 10, 15, 30, 60, 120].find(n=>minutes/n<=Math.max(2,w/82)) ?? 180
+      const clock = new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+      for(let t=Math.ceil(t0/(step*60000))*step*60000;t<t1;t+=step*60000){
+        const x=X(t)
+        dayLines.push(`M${f(x)} 0V${f(h)}`)
+        if(x<w-48) dayLabels.push({x,key:String(t),label:clock.format(t)})
+      }
+    }
     const stepDays = midnights.length > 20 ? Math.ceil(midnights.length / 10) : 1
     for (let i = 0; i < midnights.length; i++) {
       const m = midnights[i]
@@ -188,7 +202,7 @@ export function Timeline() {
     for (const d of catalogDays) {
       const start = Date.parse(d.day_start_utc ?? bundles[d.bundle_rel_path]?.day_start_utc ?? `${d.day}T00:00:00Z`)
       dayStarts.set(`${d.region}:${d.day}`, start)
-      if (loadedDays.has(d.bundle_rel_path)) continue
+      if (survey || loadedDays.has(d.bundle_rel_path)) continue
       const ds0 = Math.max(t0, start)
       const ds1 = Math.min(t1, d.day_end_utc ? Date.parse(d.day_end_utc) : start + MS_PER_DAY)
       if (ds1 <= ds0) continue
@@ -201,6 +215,14 @@ export function Timeline() {
     const covDegraded: string[] = []
     const covTop = h * 0.94
     const covBot = h * 0.99
+    if (survey) {
+      const midnight = Date.parse(survey.first.slice(0,10)+'T00:00:00Z')
+      for(const [a,b] of survey.windows) {
+        const left = f(X(Math.max(t0,midnight+a*60000)))
+        const right = f(X(Math.min(t1,midnight+b*60000)))
+        covHealthy.push(`M${left} ${f(floorMidY-2)}H${right}V${f(floorMidY+2)}H${left}Z`)
+      }
+    }
     const uptimeByDay = new Map<number, { sum: number; n: number }>()
     for (const cov of Object.values(coverageByKey)) {
       if (selectedPlace.region && cov.region !== selectedPlace.region) continue
@@ -274,7 +296,7 @@ export function Timeline() {
       positioned,
       seps: `M0 ${f(h * 0.4)}H${f(w)}M0 ${f(h * 0.6)}H${f(w)}M0 ${f(h * 0.79)}H${f(w)}`,
     }
-  }, [size, windowRange, span, selectedPlace.lat, selectedPlace.lon, selectedPlace.region, tz, bundles, catalog, coverageByKey, events])
+  }, [size, survey, orbital, windowRange, span, selectedPlace.lat, selectedPlace.lon, selectedPlace.region, tz, bundles, catalog, coverageByKey, events])
 
   const counts = useMemo(() => {
     let boom = 0
@@ -329,15 +351,15 @@ export function Timeline() {
           <span className={s.idx}>00</span>
           <span>/</span>
           <span>
-            TIMELINE · {tz.toUpperCase()} ({tzShort})
+            TIMELINE · {tz.toUpperCase()}{tzShort===tz?'':' ('+tzShort+')'}
           </span>
         </div>
         <div className={s.legend}>
-          <span className={s.legendItem}>
+          {!orbital && <span className={s.legendItem}>
             <span className={s.daySwatch} /> DAYLIGHT
-          </span>
+          </span>}
           <span className={s.legendItem}>
-            <span className={s.covSwatch} /> UPTIME
+            <span className={s.covSwatch} /> {survey?"SAMPLED":"UPTIME"}
           </span>
           <span className={s.legendItem}>
             <Glyph name="sonic_boom" size={10} color="var(--signal)" /> BOOM
@@ -367,10 +389,10 @@ export function Timeline() {
           </div>
           <div
             className={cx(s.laneLabel, s.laneFloor)}
-            title="Regional sensor uptime. Coverage varies by site."
+            title={survey?"Recorded intervals across the network. Coverage varies by site.":"Regional sensor uptime. Coverage varies by site."}
           >
             <Glyph name="station" size={10} color="var(--bone-3)" />
-            <span className={s.laneWord}>UPTIME</span>
+            <span className={s.laneWord}>{survey?"SAMPLED":"UPTIME"}</span>
           </div>
         </div>
 

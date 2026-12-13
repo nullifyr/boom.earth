@@ -122,7 +122,7 @@ export function Hud() {
           <span className={s.dim}>
             {dataSource === 'synthetic' ? <span className={s.warn}>SIMULATED DATA</span>
               : dataSource === 'unavailable' ? 'OVERVIEW UNAVAILABLE'
-              : catalog ? <>REGIONAL<span className={s.deskOnly}> · {catalog.days.at(-1)?.day}</span></> : 'LOADING…'}
+              : catalog ? <>SOUTHWEST<span className={s.deskOnly}> · {catalog.days.at(-1)?.day}</span></> : 'LOADING…'}
             {catalog && <> · {through ? 'OBSERVED' : 'PUBLISHED'} {fmtRelativeAge(through??catalog.generated_at_utc, now)}</>}
             {delayed && <span className={s.warn}> · UPDATES DELAYED</span>}
           </span>

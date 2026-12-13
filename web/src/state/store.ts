@@ -276,7 +276,7 @@ export const useApp = create<AppState>((set, get) => ({
       replayPlaying: false,
       view: openExplore ? 'explore' : get().view,
       motionBusyUntil: performance.now() + 480,
-      cameraIntent: {
+      cameraIntent: place.id === 'all' && place.region === 'na' ? { kind: 'overview' } : {
         kind: 'place',
         lat: place.lat,
         lon: place.lon,
@@ -380,7 +380,7 @@ export const useApp = create<AppState>((set, get) => ({
       selectedEventId: null,
       replayPlaying: false,
       motionBusyUntil: performance.now() + 420,
-      cameraIntent: {
+      cameraIntent: place.id === 'all' && place.region === 'na' ? { kind: 'overview' } : {
         kind: 'place',
         lat: place.lat,
         lon: place.lon,

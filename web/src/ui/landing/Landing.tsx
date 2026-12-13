@@ -1,4 +1,5 @@
-import { archiveInfo, browseArchive, search, useFeed } from '@/data/feed'
+import { archiveInfo, browseArchive, browseContinent, search, useFeed } from '@/data/feed'
+import { continent } from '@/data/continental'
 import { addressMatches, browserPosition, localInstants } from '@/data/local'
 import type { NamedPlace } from '@/data/places'
 import { DataCredit } from '@/ui/system/DataCredit'
@@ -20,6 +21,7 @@ export function Landing() {
   const bootError = useApp((st) => st.bootError)
   const catalog = useApp((st) => st.catalog)
   const seismicOnly = useApp(st => st.snapshot?.kind === 'public' && st.snapshot.week.days.at(-1)?.coverage?.n_pressure_live === 0)
+  const na=useFeed(st=>st.head?.status.northAmerica)
   const feedError = useFeed(st=>st.error)
   const openEvent = useApp((st) => st.openEvent)
   const setSearchText = useApp((st) => st.setSearchText)
@@ -121,8 +123,8 @@ export function Landing() {
 
           <p className={s.sub}>
             {bootError ? 'Observations are unavailable. Reload to try again.' :
-              seismicOnly ? 'Only seismic stations are reporting for the latest day. A boom near you may go undetected.' :
-              'Find recent detections in the Southwest. Explore the estimated path and what nearby stations recorded.'}
+              seismicOnly ? 'The Southwest feed has seismic readings only. A local boom may go undetected.' :
+              'Find recent detections by location. Explore the estimated path and what nearby stations recorded.'}
           </p>
 
           <form className={s.searchForm} onSubmit={onSubmit}>
@@ -162,6 +164,11 @@ export function Landing() {
           <div className={s.chipsWrap}>
             <Label>JUMP TO PLACE OR REGION</Label>
             <div className={s.chips}>
+              {na && <button type="button" className={s.chip} onClick={()=>{
+                reset()
+                setSearchText('')
+                void browseContinent(when?{...continent,when:Date.parse(when+'Z')}:continent)
+              }}>North America</button>}
               {PRESET_PLACES.map((p) => (
                 <button
                   key={p.id}
@@ -205,7 +212,7 @@ export function Landing() {
             </button>
           ) : null}
           {archiveInfo && catalog && <button type="button" className={s.archiveLink} onClick={()=>void browseArchive()}>
-            Browse all {archiveInfo.events} archived events · {archiveInfo.days} days <Glyph name="arrow-right" size={14} />
+            Browse {archiveInfo.events} Southwest events · {archiveInfo.days} days <Glyph name="arrow-right" size={14} />
           </button>}
           <DataCredit />
         </div>

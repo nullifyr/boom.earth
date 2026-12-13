@@ -1,3 +1,4 @@
+import { atAnchor, coordinates } from '@/data/continental'
 import { FlightCheck } from './FlightCheck'
 import { openSuccessor, shareLink, useFeed } from '@/data/feed'
 import { arrivalLabel } from '@/data/local'
@@ -36,7 +37,7 @@ function buildSummarySentence(
   const day = fmtLocalWeekday(ev.t_utc, tz)
   const distKm = Math.round(haversineKm({ lat: placeLat, lon: placeLon }, { lat: ev.anchor_lat, lon: ev.anchor_lon }))
   const relDir = compassProse(bearingDeg({ lat: placeLat, lon: placeLon }, { lat: ev.anchor_lat, lon: ev.anchor_lon }))
-  const locPhrase = distKm < 8 ? `over ${placeName}` : `${distKm} km ${relDir} of ${placeName}`
+  const locPhrase = !placeName ? `near ${coordinates(ev)}` : distKm < 8 ? `over ${placeName}` : `${distKm} km ${relDir} of ${placeName}`
 
   const n = new Set(ev.picks.map(p => p.site)).size
   if (ev.verdict === 'sonic_boom' || ev.verdict === 'likely_boom') {
@@ -214,8 +215,8 @@ export function BoomDetail() {
 
   const meta = VERDICT_META[summary.verdict]
   const isBoom = summary.verdict === 'sonic_boom' || summary.verdict === 'likely_boom'
-  const placeName = selectedPlace.id === 'all' ? 'Tucson' : selectedPlace.name
-  const tz = selectedPlace.tz
+  const placeName = selectedPlace.id === 'all' ? (summary.region==='na'?'':'Tucson') : selectedPlace.name
+  const tz = atAnchor(summary,selectedPlace)
 
   return (
     <div className={s.panel}>
@@ -263,6 +264,10 @@ export function BoomDetail() {
 
           {isBoom ? <ReplayBar /> : null}
 
+          {summary.region==='na' && <p className={s.footnote}>
+            Experimental North America sample · {coordinates(event)}. Station rows jump to measured arrivals.
+            The source networks host the recordings.
+          </p>}
           {event.picks.some(p => p.clip) && <div className={s.clipActions}>
             <p>Select a marked station below to inspect its filtered 50-second recording.</p>
             {event.picks.filter(p=>p.clip).length > 1 &&
@@ -373,6 +378,13 @@ export function BoomDetail() {
             })}
           </div>
 
+          {summary.region==='na' && <details className={s.footnote}>
+            <summary>Inspect station sources</summary>
+            {event.picks.map(p=><p key={p.nslc}>
+              <a href={'https://ds.iris.edu/mda/'+p.site.split('.').join('/')+'/'} target="_blank" rel="noreferrer">{p.nslc}</a>
+              {' '}· {p.lat.toFixed(3)}°, {p.lon.toFixed(3)}° · {p.t_onset_utc}
+            </p>)}
+          </details>}
           {event.quiet_stations.length > 0 ? (
             <>
               <div className={s.quietHeader}>QUIET INSIDE PREDICTED CARPET (NEGATIVE EVIDENCE)</div>
