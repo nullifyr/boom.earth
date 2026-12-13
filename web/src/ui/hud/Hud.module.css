@@ -82,7 +82,13 @@
   .panelOpen {
     --corner-right: calc(var(--bezel-inset) + var(--margin) + env(safe-area-inset-right, 0px));
   }
-  .blCorner,
+  .sceneRow { margin-top: 13px; }
+  .blCorner {
+    --corner-bottom: calc(var(--bezel-inset) + var(--panel-height, 69dvh) + 10px);
+    background: color-mix(in srgb, var(--ink-1) 78%, transparent);
+    padding: 3px 6px;
+    font-size: 10px;
+  }
   .brCorner {
     visibility: hidden;
     pointer-events: none;

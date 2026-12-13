@@ -179,3 +179,17 @@
   color: var(--bone-2);
   font-variant-numeric: tabular-nums;
 }
+
+.callout[data-compact='1'] .calloutBox,
+.anchor[data-compact='1'] .coord {
+  left: var(--label-center);
+  right: auto;
+  transform: translateX(-50%);
+  max-width: min(210px, 84vw);
+}
+.callout[data-compact='1'] .calloutLeader { display: none; }
+.anchor[data-compact='1'] .coord { top: 22px; }
+.anchor[data-compact='1'] .coordTitle, .anchor[data-compact='1'] .coordMeta {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}

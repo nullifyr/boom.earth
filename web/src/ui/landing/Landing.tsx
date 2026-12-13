@@ -35,6 +35,7 @@ export function Landing() {
     const update = () => {
       const rect = el.getBoundingClientRect()
       if (isStacked(window.innerWidth, window.innerHeight)) {
+        document.documentElement.style.setProperty('--panel-height', rect.height+'px')
         useApp.getState().setUiInsets({ left: 0, bottom: rect.height })
       } else {
         useApp.getState().setUiInsets({ left: rect.right, bottom: 0 })
@@ -46,6 +47,7 @@ export function Landing() {
     window.addEventListener('resize', update)
     return () => {
       ro.disconnect()
+      document.documentElement.style.removeProperty('--panel-height')
       window.removeEventListener('resize', update)
       useApp.getState().setUiInsets({ left: 0, bottom: 0 })
     }

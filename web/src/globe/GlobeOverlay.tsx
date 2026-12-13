@@ -40,7 +40,13 @@ function applyCallout(
 
   root.style.transform = `translate3d(${anchor.x.toFixed(1)}px, ${anchor.y.toFixed(1)}px, 0)`
   root.style.opacity = '1'
-  root.dataset.flip = anchor.x > maxX - 210 ? '1' : '0'
+  root.dataset.flip = anchor.x > maxX - 240 ? '1' : '0'
+  const narrow = vpW - rightInset < 510
+  root.dataset.compact = narrow ? '1' : '0'
+  if (narrow) {
+    const center = Math.min(maxX - 104, Math.max(margin + 104, anchor.x))
+    root.style.setProperty('--label-center', (center - anchor.x).toFixed(1) + 'px')
+  }
   root.dataset.below = anchor.y < topInset + 96 ? '1' : '0'
   root.dataset.tone = anchor.tone
 
@@ -75,14 +81,19 @@ export function GlobeOverlay({ runtime }: { runtime: GlobeRuntime }) {
 
       // Place reticle label
       const pAnchor = runtime.anchors.get(PLACE_ANCHOR_ID)
+      const aircraft = runtime.anchors.get(AIRCRAFT_ANCHOR_ID)
+      const crowded = aircraft?.visible && pAnchor && Math.abs(aircraft.y - pAnchor.y) < 90 &&
+        Math.abs(aircraft.x - pAnchor.x) < 260
       const pEl = placeRef.current
       if (pEl && placeTitle.current && placeMeta.current) {
-        if (!pAnchor || !pAnchor.visible || pAnchor.x > w - rightInset - 24 || pAnchor.x < 24 || pAnchor.y < topInset || pAnchor.y > h - 30) {
+        if (crowded || !pAnchor || !pAnchor.visible || pAnchor.x > w - rightInset - 24 || pAnchor.x < 24 || pAnchor.y < topInset || pAnchor.y > h - 30) {
           pEl.style.opacity = '0'
         } else {
           pEl.style.transform = `translate3d(${pAnchor.x.toFixed(1)}px, ${pAnchor.y.toFixed(1)}px, 0)`
           pEl.style.opacity = '1'
-          pEl.dataset.flip = pAnchor.x > w - rightInset - 190 ? '1' : '0'
+          pEl.dataset.flip = pAnchor.x > (w - rightInset) / 2 ? '1' : '0'
+          pEl.dataset.compact = w - rightInset < 510 ? '1' : '0'
+          pEl.style.setProperty('--label-center', (Math.min(w-rightInset-120,Math.max(120,pAnchor.x))-pAnchor.x).toFixed(1)+'px')
           if (placeTitle.current.textContent !== pAnchor.title) placeTitle.current.textContent = pAnchor.title
           if (placeMeta.current.textContent !== pAnchor.meta) placeMeta.current.textContent = pAnchor.meta
         }

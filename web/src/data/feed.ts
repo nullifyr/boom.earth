@@ -79,9 +79,9 @@ export function refresh() {
   latest ??= snapshot
   useFeed.setState({checking:true})
   active=(async()=>{
-    const res=await fetch(root+'/latest.json',{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7500)})
+    const res=await fetch(root+'/latest.json',{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7500)})
     if (!res.headers.get('content-type')?.includes('application/json')) throw Error('Unavailable')
-    const serverTime=Date.parse(res.headers.get('date')??'')+Number(res.headers.get('age')??0)*1000
+    const serverTime=Number(res.headers.get('X-Boom-Clock'))||Date.parse(res.headers.get('date')??'')
     const offset=Number.isFinite(serverTime)?serverTime-Date.now():0
     const h=parseHead(new TextDecoder().decode(await readBounded(res,32768)),snapshot.kind)
     const prev=useFeed.getState().head
@@ -214,11 +214,15 @@ export async function browseArchive(recent=false) {
       if(!recent){
         const h=useFeed.getState().head
         if(h){
-          const i=await archive(h)
-          const rolling=[...new Set(Object.values(i.days))].filter(k=>!keys.includes(k))
-          // Load additional weeks only if they contain qualifying events.
-          const nonempty=new Set(Object.values(i.events))
-          packets.push(...await Promise.all(rolling.filter(k=>nonempty.has(k)).map(k=>k===base.digest?base:loadSnapshot(k,root))))
+          try {
+            const i=await archive(h)
+            const rolling=[...new Set(Object.values(i.days))].filter(k=>!keys.includes(k))
+            // Load additional weeks only if they contain qualifying events.
+            const nonempty=new Set(Object.values(i.events))
+            packets.push(...await Promise.all(rolling.filter(k=>nonempty.has(k)).map(k=>k===base.digest?base:loadSnapshot(k,root))))
+          } catch {
+            if(token===generation) useFeed.setState({failed:true,error:'Showing the stored archive. Newer weeks are unavailable.'})
+          }
         }else if(base.catalog.events.length) packets.push(base)
       }
     } else {

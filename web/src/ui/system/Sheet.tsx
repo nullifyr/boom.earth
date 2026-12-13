@@ -3,7 +3,7 @@
  * Publishes its covered right width into `store.uiInsets` so the 3D globe CameraDirector shifts
  * the planet smoothly into the open canvas space!
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { isStacked } from '@/lib/layout'
 import { useApp } from '@/state/store'
 import { cx } from './primitives'
@@ -11,6 +11,12 @@ import s from './Sheet.module.css'
 
 export function Sheet({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLElement>(null)
+  const scroll = useRef<HTMLDivElement>(null)
+  const eventId = useApp(st => st.selectedEventId)
+  const place = useApp(st => st.selectedPlace)
+  useLayoutEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = 0
+  }, [eventId, place])
   const [snap, setSnap] = useState<'mid' | 'expanded' | 'collapsed'>('mid')
 
   useEffect(() => {
@@ -56,7 +62,7 @@ export function Sheet({ children, className }: { children: ReactNode; className?
         <span>{snap === 'expanded' ? 'HALF' : snap === 'collapsed' ? 'OPEN' : 'EXPAND'}</span>
         <span className={s.handleBar} />
       </button>
-      <div className={s.scroll}>{children}</div>
+      <div ref={scroll} className={s.scroll}>{children}</div>
     </aside>
   )
 }

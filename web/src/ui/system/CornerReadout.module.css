@@ -56,6 +56,6 @@
   }
   .bl,
   .br {
-    bottom: calc(var(--bezel-inset) + 10px + env(safe-area-inset-bottom, 0px));
+    bottom: var(--corner-bottom, calc(var(--bezel-inset) + 10px + env(safe-area-inset-bottom, 0px)));
   }
 }
