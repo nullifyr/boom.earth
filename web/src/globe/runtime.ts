@@ -31,6 +31,12 @@ export function createAnchor(): Anchor {
 }
 
 export interface PaintUniforms {
+  uDetailMap: { value: Texture | null }
+  uDetailUv: { value: Vector4 }
+  uDetailOn: { value: number }
+  uPriorMap: { value: Texture | null }
+  uPriorUv: { value: Vector4 }
+  uPriorOn: { value: number }
   uCtxMap: { value: Texture | null }
   uCtxUv: { value: Vector4 }
   uCtxOn: { value: number }
@@ -41,6 +47,12 @@ export interface PaintUniforms {
 
 export function createPaintUniforms(): PaintUniforms {
   return {
+    uDetailMap: { value: null },
+    uDetailUv: { value: new Vector4(0.5,0.5,1,1) },
+    uDetailOn: { value: 0 },
+    uPriorMap: { value: null },
+    uPriorUv: { value: new Vector4(0.5,0.5,1,1) },
+    uPriorOn: { value: 0 },
     uCtxMap: { value: null },
     uCtxUv: { value: new Vector4(0.5, 0.5, 0.01, 0.01) },
     uCtxOn: { value: 0 },
@@ -85,11 +97,15 @@ export interface GlobeRuntime {
   textureLevel: TextureLevel
   /** Active regional context patch resolution (km/texel), or null when only global map is active */
   ctxKmPerTexel: number | null
-  /** Live screen CSS px per ground texel at look-at point (kept <= 2.5 by zoom floor) */
+  /** Live screen CSS px per ground texel at look-at point while imagery loads */
   pxPerTexel: number
   camera: {
     flying: boolean
+    scripted: boolean
     arrivedAt: number
+    focusLat: number
+    focusLon: number
+    kmPerPixel: number
     altitudeKm: number
     progress: number
   }
@@ -126,7 +142,11 @@ export function createRuntime(tier: QualityTier, reducedMotion: boolean, nowMs: 
     pxPerTexel: 1,
     camera: {
       flying: false,
+      scripted: false,
       arrivedAt: -Infinity,
+      focusLat: 36,
+      focusLon: -104,
+      kmPerPixel: 12,
       altitudeKm: 18500,
       progress: 1,
     },

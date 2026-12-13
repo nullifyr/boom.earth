@@ -25,6 +25,7 @@ export function phase(p:Progress|null, requested:number, now:number, failed:bool
 export function ProgressPanel({events}:{events:CatalogEventSummary[]}) {
   const place=useApp(x=>x.selectedPlace)
   const catalog=useApp(x=>x.catalog)
+  const coverage=useApp(x=>x.snapshot?.week.days)
   const {head,checking,failed,offset}=useFeed()
   const [tick,setTick]=useState(Date.now)
   useEffect(()=>{
@@ -38,6 +39,7 @@ export function ProgressPanel({events}:{events:CatalogEventSummary[]}) {
   const title=near?.verdict==='sonic_boom'?'Sonic boom':near?.verdict==='likely_boom'?'Likely sonic boom':
     near?.verdict==='earthquake'?'Seismic event':'Point acoustic event'
   const d=catalog.days.find(day=>t>=epoch(day.day_start_utc)&&t<epoch(day.day_end_utc))
+  const seismicOnly=coverage?.find(day=>day.day===d?.day)?.coverage?.n_pressure_live===0
   const historic=!!d && (d.status==='refined'||d.status==='sealed')
   const st=d?.status==='gap'?'gap':historic?'archive':phase(p,t,now,failed,!!near)
   const actual=near && d && st!=='gap' ? near : null
@@ -58,6 +60,7 @@ export function ProgressPanel({events}:{events:CatalogEventSummary[]}) {
   return <section className={s.panel}>
     <div className={s.label}>{location}</div>
     <div role="status" aria-atomic="true"><h2>{key}</h2><p>{msg}</p></div>
+    {seismicOnly && <p>No pressure recordings for this day yet. Seismic stations can miss a local boom.</p>}
     {actual && <button className={s.inspect} onClick={()=>void useApp.getState().openEvent(actual.id)}>Inspect this match</button>}
     {showTimer && left>0 && <div className={s.next}>Next check in <time role="timer" aria-live="off">
       {String(Math.floor(left/60)).padStart(2,'0')}:{String(left%60).padStart(2,'0')}</time></div>}

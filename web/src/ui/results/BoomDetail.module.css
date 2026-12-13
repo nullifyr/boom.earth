@@ -284,3 +284,7 @@
 }
 .position { grid-column: 2 / -1; white-space: normal; color: var(--bone-2); font-size: 11px; }
 @media(max-width:420px){ .stationRow { gap: 4px; font-size: 9px; } }
+
+.flightCheck { display: grid; gap: 8px; line-height: 1.5; }
+.flightCheck p { margin: 0; }
+.flightCheck a { color: var(--bone-2); text-decoration: underline; }

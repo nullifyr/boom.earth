@@ -6,6 +6,7 @@ import type { NamedPlace } from './places'
 
 export type Stage = 'first'|'more'|'best'
 export interface Progress {
+  flightIndex?:string
   state: 'waiting'|'checking'|'preliminary'|'closed'|'delayed'|'gap'|'archive'
   issued: string
   expires?: string
@@ -42,7 +43,7 @@ export function parseHead(raw:string,kind:Week['kind']):Head {
   const h:Head=JSON.parse(raw)
   const s=h.status
   if(h.schema!=='boom.head/1'||kind!==h.kind||!Number.isSafeInteger(h.revision)||h.revision<1||
-    !hash(h.snapshot)||!hash(h.index)||!validTime(s.issued)||!['waiting','checking','preliminary','closed','delayed','gap','archive'].includes(s.state)||
+    (s.flightIndex!==undefined && !hash(s.flightIndex))||!hash(h.snapshot)||!hash(h.index)||!validTime(s.issued)||!['waiting','checking','preliminary','closed','delayed','gap','archive'].includes(s.state)||
     ![s.expires,s.observationsThrough,s.analyzedThrough,s.from,s.to,s.nextCheck].every(v=>v==null||validTime(v))||
     (s.nextCheck && (!s.expires||Date.parse(s.nextCheck)>Date.parse(s.expires)||Date.parse(s.nextCheck)<=Date.parse(s.issued)))||
     (s.analyzedThrough && (!s.observationsThrough||Date.parse(s.analyzedThrough)>Date.parse(s.observationsThrough)))||
@@ -110,6 +111,7 @@ function dayAt(t:number) {
   return new Date(t-7*3600000).toISOString().slice(0,10)
 }
 export async function search(place:NamedPlace) {
+  if (place.id==='all' && place.when==null && archiveInfo) return browseArchive()
   const token=++generation
   useFeed.setState({error:'',browsing:true})
   try {
@@ -150,6 +152,7 @@ export async function search(place:NamedPlace) {
 export async function openOriginal(digest:string,id:string) {
   if(!hash(digest)||!hash(id)) return
   const token=++generation
+  latest ??= useApp.getState().snapshot
   useFeed.setState({browsing:true})
   try {
     const source=useApp.getState().snapshot
@@ -179,4 +182,59 @@ export function shareLink(id:string) {
   u.searchParams.set('v',s?.refs.get(id)??s?.digest??baseDigest??'')
   u.searchParams.set('e',id)
   return u.href
+}
+
+/** The verified static archive also remains usable if the rolling service is down. */
+interface ArchiveInfo {
+  weeks:string[]; days:number; events:number; first:string; last:string
+  recent:string; count:number; start:string; end:string
+}
+export const archiveInfo:ArchiveInfo|null = JSON.parse(import.meta.env.VITE_ARCHIVE_INFO || 'null')
+export function combine(packets:Snapshot[]) {
+  if(!packets.length || packets.some(p=>p.kind!==packets[0].kind)) throw Error('Inconsistent archive.')
+  const days=packets.flatMap(p=>p.week.days).sort((a,b)=>a.day.localeCompare(b.day))
+  if (new Set(days.map(d=>d.day)).size!==days.length) throw Error('Overlapping archive dates.')
+  const sites=new Map(packets.flatMap(p=>p.week.sites.map(site=>[site[0],site] as const)))
+  const merged=adaptWeek({...packets.at(-1)!.week,sites:[...sites.values()],days})
+  for(const p of packets) for(const id of p.entries.keys()) merged.refs.set(id,p.digest)
+  return merged
+}
+
+export async function browseArchive(recent=false) {
+  const token=++generation
+  const base=latest??useApp.getState().snapshot
+  if(!base) return
+  latest ??= base
+  useFeed.setState({browsing:true,error:''})
+  try {
+    let packets: Snapshot[]
+    if(archiveInfo && base.kind==='public') {
+      const keys = recent ? [archiveInfo.recent] : archiveInfo.weeks
+      packets=await Promise.all(keys.map(key=>loadSnapshot(key,root)))
+      if(!recent){
+        const h=useFeed.getState().head
+        if(h){
+          const i=await archive(h)
+          const rolling=[...new Set(Object.values(i.days))].filter(k=>!keys.includes(k))
+          // Load additional weeks only if they contain qualifying events.
+          const nonempty=new Set(Object.values(i.events))
+          packets.push(...await Promise.all(rolling.filter(k=>nonempty.has(k)).map(k=>k===base.digest?base:loadSnapshot(k,root))))
+        }else if(base.catalog.events.length) packets.push(base)
+      }
+    } else {
+      if (!useFeed.getState().head) await refresh()
+      const h=useFeed.getState().head
+      if(!h) throw Error('The history index is unavailable.')
+      const i=await archive(h)
+      const nonempty=new Set(Object.values(i.events))
+      const keys=[...new Set(Object.keys(i.days).sort().map(d=>i.days[d]))].filter(k=>nonempty.has(k))
+      if(!keys.length) throw Error('No earlier published events in this archive.')
+      packets=await Promise.all((recent?keys.slice(-1):keys).map(k=>loadSnapshot(k,root)))
+    }
+    if(token!==generation) return
+    install(packets.length===1?packets[0]:combine(packets))
+    useApp.getState().selectPlace({id:'all',name:'All events',lat:32.2226,lon:-110.9747,tz:'America/Phoenix',region:'all',radiusKm:0})
+  } catch(e) {
+    if(token===generation) useFeed.setState({browsing:false,error:(e as Error).message})
+  }
 }

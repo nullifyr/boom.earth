@@ -253,3 +253,15 @@
   .headline { font-size: clamp(36px, 9.5vw, 52px); flex-direction:row; flex-wrap:wrap; gap: .16em; }
   .when { gap: 5px 10px; }
 }
+
+.archiveLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  color: var(--bone);
+  font-size: 15px;
+  font-weight: 600;
+  padding: 6px 0;
+}
+.archiveLink:hover { color: var(--signal); }

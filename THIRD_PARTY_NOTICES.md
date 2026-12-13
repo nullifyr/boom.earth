@@ -44,6 +44,8 @@ SOFTWARE.
 | `web/public/textures/earth-data-*.webp` | `earth_bump_roughness_clouds_4096.jpg` from Three.js examples (derived from Solar System Scope textures), resized and channel-repacked (elevation + ocean mask) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Runtime regional context patches (`web/src/globe/Imagery.tsx`) | NASA EOSDIS Global Imagery Browse Services ([GIBS](https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs)) `BlueMarble_NextGeneration` (500 m) | Public Domain (NASA) |
 
+Close-up terrain uses the [ESA WorldCover 2021 Sentinel-2 true-colour composite](https://esa-worldcover.org/en/data-access) via Terrascope WMS, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. The globe mosaics the tiles and shades them for daylight and night.
+
 Attribution: *Earth textures © [Solar System Scope](https://www.solarsystemscope.com/textures/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); resized, re-encoded, and channel-repacked for this project. Regional context basemap patches courtesy of NASA EOSDIS GIBS.*
 
 ---

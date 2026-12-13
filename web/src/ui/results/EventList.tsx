@@ -1,4 +1,4 @@
-import { search } from '@/data/feed'
+import { archiveInfo, browseArchive, search, useFeed } from '@/data/feed'
 import { ProgressPanel } from './Progress'
 import { arrivalLabel } from '@/data/local'
 import { DataCredit } from '@/ui/system/DataCredit'
@@ -53,6 +53,7 @@ export function EventList() {
     return { sonic, likely, quake, other, totalBooms: sonic + likely }
   }, [placeEvents])
 
+  const archiveError=useFeed(s=>s.error)
   const daysLabel = catalog ? `${catalog.total_days} days` : '7 days'
 
   return (
@@ -72,7 +73,11 @@ export function EventList() {
             key={p.id}
             type="button"
             className={cx(s.placeChip, selectedPlace.id === p.id && s.placeChipActive)}
-            onClick={() => void search({...p,when:selectedPlace.when})}
+            onClick={() => {
+              if (p.id==='all' && archiveInfo) void browseArchive()
+              else if (selectedPlace.when==null && catalog && catalog.total_days>7) useApp.getState().selectPlace(p)
+              else void search({...p,when:selectedPlace.when})
+            }}
           >
             {p.name}
           </button>
@@ -80,6 +85,10 @@ export function EventList() {
       </div>
 
       <ProgressPanel events={placeEvents} />
+      {archiveInfo && catalog && catalog.total_days<archiveInfo.days && <Button variant="ghost" size="sm" onClick={()=>void browseArchive()}>
+        BROWSE ALL {archiveInfo.events} ARCHIVED EVENTS · {archiveInfo.days} DAYS
+      </Button>}
+      {archiveError && <p role="status">{archiveError}</p>}
       <Rule index="01">IN THIS ARCHIVE</Rule>
 
       <h2 className={s.headline}>

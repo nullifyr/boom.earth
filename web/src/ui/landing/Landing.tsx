@@ -1,4 +1,4 @@
-import { search, useFeed } from '@/data/feed'
+import { archiveInfo, browseArchive, search, useFeed } from '@/data/feed'
 import { addressMatches, browserPosition, localInstants } from '@/data/local'
 import type { NamedPlace } from '@/data/places'
 import { DataCredit } from '@/ui/system/DataCredit'
@@ -19,6 +19,7 @@ import s from './Landing.module.css'
 export function Landing() {
   const bootError = useApp((st) => st.bootError)
   const catalog = useApp((st) => st.catalog)
+  const seismicOnly = useApp(st => st.snapshot?.kind === 'public' && st.snapshot.week.days.at(-1)?.coverage?.n_pressure_live === 0)
   const feedError = useFeed(st=>st.error)
   const openEvent = useApp((st) => st.openEvent)
   const setSearchText = useApp((st) => st.setSearchText)
@@ -107,7 +108,7 @@ export function Landing() {
           <div className={s.kicker}>
             <span className={s.kickerRule} />
             <span>
-              {catalog ? `${catalog.window_start_day} → ${catalog.window_end_day} MST` : 'INFRASOUND & SEISMIC ARRAY'}
+              {catalog && archiveInfo ? `ARCHIVE · ${archiveInfo.first} → ${archiveInfo.last}` : catalog ? `${catalog.window_start_day} → ${catalog.window_end_day} MST` : 'INFRASOUND & SEISMIC ARRAY'}
             </span>
           </div>
 
@@ -118,6 +119,7 @@ export function Landing() {
 
           <p className={s.sub}>
             {bootError ? 'Observations are unavailable. Reload to try again.' :
+              seismicOnly ? 'Only seismic stations are reporting for the latest day. A boom near you may go undetected.' :
               'Find recent detections in the Southwest. Explore the estimated path and what nearby stations recorded.'}
           </p>
 
@@ -173,6 +175,12 @@ export function Landing() {
             </div>
           </div>
 
+          {!latestBoom && catalog && <button className={s.latestCallout} onClick={()=>void browseArchive(true)}>
+            <span className={s.latestMeta}>
+              <span className={s.latestTop}>{archiveInfo ? 'Explore '+archiveInfo.count+' detections' : 'Explore earlier detections'}</span>
+              <span className={s.latestSub}>{archiveInfo ? archiveInfo.start+' → '+archiveInfo.end+' · Latest active week' : 'Open the most recent archive with events'}</span>
+            </span>
+          </button>}
           {latestBoom ? (
             <button
               type="button"
@@ -194,6 +202,9 @@ export function Landing() {
               <Glyph name="arrow-right" size={14} color="var(--bone-2)" />
             </button>
           ) : null}
+          {archiveInfo && catalog && <button type="button" className={s.archiveLink} onClick={()=>void browseArchive()}>
+            Browse all {archiveInfo.events} archived events · {archiveInfo.days} days <Glyph name="arrow-right" size={14} />
+          </button>}
           <DataCredit />
         </div>
       </div>

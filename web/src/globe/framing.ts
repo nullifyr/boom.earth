@@ -99,7 +99,7 @@ export function activeKmPerTexel(level: TextureLevel, ctxKmPerTexel: number | nu
 
 export function minRangeFor(vp: Viewport, level: TextureLevel, ctxKmPerTexel: number | null = null): number {
   const kmPerPx = activeKmPerTexel(level, ctxKmPerTexel) / MAX_PX_PER_TEXEL
-  return Math.max(0.012, (kmPerPx / EARTH_RADIUS_KM) * pxPerTan(vp))
+  return Math.max(ABS_MIN_RANGE, (kmPerPx / EARTH_RADIUS_KM) * pxPerTan(vp))
 }
 
 export function pxPerTexelAt(
@@ -286,5 +286,5 @@ export function boomSettlePose(
   }
 }
 
-export const ABS_MIN_RANGE = 0.012
+export const ABS_MIN_RANGE = 0.006
 export const MAX_RANGE = 6.0

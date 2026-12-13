@@ -60,6 +60,13 @@ export function Earth({ textures, geometry }: { textures: EarthTextures; geometr
           uHazeColor: { value: lin('#b4cde6') },
           uNightTint: { value: new Color(0.86, 0.92, 1.0) },
           uReveal: { value: 0 },
+          uCloudFade: rt.paint.uCloudFade,
+          uDetailMap: rt.paint.uDetailMap,
+          uDetailUv: rt.paint.uDetailUv,
+          uDetailOn: rt.paint.uDetailOn,
+          uPriorMap: rt.paint.uPriorMap,
+          uPriorUv: rt.paint.uPriorUv,
+          uPriorOn: rt.paint.uPriorOn,
           uCtxMap: rt.paint.uCtxMap,
           uCtxUv: rt.paint.uCtxUv,
           uCtxOn: rt.paint.uCtxOn,
@@ -143,9 +150,9 @@ export function Clouds({ textures, geometry }: { textures: EarthTextures; geomet
       if (img?.width && img.height) material.uniforms.uTexel.value.set(1 / img.width, 1 / img.height)
     }
     rt.uniforms.uCloudMap.value = textures.clouds
-    // Exact reference smoothstep fade cleanly to 0 below 0.05 R (~320 km) so static global clouds never veil event views
+    // Fade the decorative global clouds before the regional terrain becomes visible.
     const altR = rt.camera.altitudeKm / EARTH_RADIUS_KM
-    const x = Math.min(1, Math.max(0, (altR - 0.05) / 0.13))
+    const x = Math.min(1, Math.max(0, (altR - 0.20) / 0.23))
     rt.paint.uCloudFade.value = x * x * (3 - 2 * x)
 
     const u = material.uniforms.uOpacity

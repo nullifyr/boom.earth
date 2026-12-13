@@ -23,6 +23,7 @@ import { CameraDirector } from './CameraDirector'
 import { buildDeltaWingGeometry } from './carpetMesh'
 import { Atmosphere, Clouds, Earth, EarthFallback, useSphere } from './Earth'
 import { Hairline } from './hairline'
+import { DetailImagery } from './DetailImagery'
 import { Imagery } from './Imagery'
 import {
   createAircraftMaterial,
@@ -524,6 +525,7 @@ function InnerScene() {
           <Earth textures={texStatus.textures} geometry={sphereGeo} />
           <Clouds textures={texStatus.textures} geometry={sphereGeo} />
           <Imagery />
+          <DetailImagery />
         </>
       ) : null}
       {texStatus.state === 'error' ? <EarthFallback /> : null}

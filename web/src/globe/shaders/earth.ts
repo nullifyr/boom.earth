@@ -23,6 +23,23 @@ export const earthFragment = glsl`
   ${PAINT}
 
   uniform float uDayLod;
+  uniform sampler2D uDetailMap;
+  uniform sampler2D uPriorMap;
+  uniform vec4 uDetailUv;
+  uniform vec4 uPriorUv;
+  uniform float uDetailOn;
+  uniform float uPriorOn;
+  uniform float uCloudFade;
+
+  vec4 terrainTile(sampler2D tex, vec4 bounds, float visibility, vec2 surface) {
+    vec2 uv = patchCoord(surface, bounds);
+    vec2 p = vec2(uv.x, 1.0 - uv.y);
+    vec3 value = textureGrad(tex, p, dFdx(p), dFdy(p)).rgb;
+    float mask = visibility * patchMask(uv, vec2(0.075));
+    // No-data pixels at the edge of the land mosaic retain the global ocean.
+    mask *= smoothstep(0.0003, 0.004, luma(value));
+    return vec4(value, mask);
+  }
   uniform sampler2D uDay;
   uniform sampler2D uNight;
   uniform sampler2D uClouds;
@@ -105,6 +122,14 @@ export const earthFragment = glsl`
     // Day side
     vec3 dayTex = texture2D(uDay, vUv).rgb;
     dayTex = mix(dayTex, ctx.rgb, ctx.a);
+    float detailed = 0.0;
+    if (uPriorOn > 0.001 || uDetailOn > 0.001) {
+      vec4 prior = terrainTile(uPriorMap, uPriorUv, uPriorOn, suv);
+      vec4 tile = terrainTile(uDetailMap, uDetailUv, uDetailOn, suv);
+      detailed = min(1.0, prior.a + tile.a);
+      vec3 terrain = (prior.rgb * prior.a + tile.rgb * tile.a) / max(0.001, prior.a + tile.a);
+      dayTex = mix(dayTex, terrain, detailed);
+    }
     vec3 albedo = pow(max(gradeDay(dayTex, ocean), vec3(0.0)), vec3(1.12)) * 1.06;
     float dayMix = smoothstep(-0.05, 0.09, NdL);
     float lambert = sat01((NdL + 0.04) / 1.04);
@@ -112,7 +137,7 @@ export const earthFragment = glsl`
     vec3 day = albedo * uSunIntensity * lambert * mix(1.0, relief, smoothstep(0.0, 0.08, NdL));
     float lowSun = gauss((NdL - 0.03) / 0.11);
     day *= mix(vec3(1.0), vec3(1.0, 0.74, 0.55), lowSun * 0.5);
-    day *= 1.0 - 0.38 * cloudShadow * smoothstep(0.0, 0.2, NdL);
+    day *= 1.0 - 0.38 * uCloudFade * cloudShadow * smoothstep(0.0, 0.2, NdL);
 
     // Ocean specular glint (Schlick Fresnel)
     vec3 H = normalize(L + V);
@@ -139,7 +164,11 @@ export const earthFragment = glsl`
     float lightsOn = 1.0 - smoothstep(-0.14, 0.03, NdL);
     vec3 cityTint = mix(uCityColor, vec3(1.0, 0.8, 0.58), lights * lights * lights * 0.8);
     vec3 city = cityTint * lights * (1.0 - 0.45 * cloudHere) * 1.7;
-    vec3 night = nightBase + city * lightsOn;
+    // Close views retain shaded terrain after sunset. Large-scale night
+    // lights are softened so they do not obscure the finer surface.
+    vec3 moonlit = vec3(0.012, 0.016, 0.021) + dayTex * vec3(0.14, 0.18, 0.23);
+    vec3 night = mix(nightBase, moonlit, detailed) + city * lightsOn * (1.0 - detailed * 0.93);
+    day = max(day, moonlit * detailed);
 
     vec3 col = mix(night, day, dayMix);
 

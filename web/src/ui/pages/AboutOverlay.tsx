@@ -54,7 +54,8 @@ export function AboutOverlay() {
           </p>
           <p className={s.p}>
             The browser checks known places and coordinates locally. An unmatched search goes to Photon on submission.
-            Browser location is opt-in. NASA GIBS can receive a regional map request rounded to a quarter degree.
+            Browser location is opt-in. When you zoom, NASA GIBS receives a whole-degree map center. Terrascope receives
+            the bounds of standard map tiles, down to one eighth of a degree. Neither receives your address.
             Share links identify an event revision and omit your search.
           </p>
         </section>
@@ -113,6 +114,11 @@ export function AboutOverlay() {
                 Global Imagery Browse Services (GIBS)
               </a>
               , public domain.
+            </li>
+            <li>
+              <strong>Close-up imagery</strong> · <a href="https://esa-worldcover.org/en/data-access" target="_blank" rel="noreferrer">
+                © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
+              </a>. The globe shades this composite for daylight and night. It predates the events.
             </li>
             <li>
               <strong>Typography:</strong> Instrument Sans Variable, Instrument Serif, and Martian Mono Variable —

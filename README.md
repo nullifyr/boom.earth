@@ -19,7 +19,7 @@ cp -R ../scratch/observations dist/observations
 npm run preview
 ```
 
-Open the printed local URL. Choose Tucson on November 29, 2026 at 09:15 local time to inspect the synthetic example. The sample includes 90 days of searchable history. It never contacts a private data server. Remote address lookup is optional and sends submitted text to Photon. The globe can request a regional NASA imagery patch. Allowing browser location is optional.
+Open the printed local URL. Choose Tucson on November 29, 2026 at 09:15 local time to inspect the synthetic example. The sample includes 90 days of searchable history. It never contacts a private data server. Remote address lookup is optional and sends submitted text to Photon. Zooming can request a regional NASA image and aligned Terrascope tiles. The imagery is a dated composite. It does not show conditions at the time of a detection. Allowing browser location is optional.
 
 ## Review and licensing
 

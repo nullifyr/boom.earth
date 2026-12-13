@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { parseWeek } from './src/data/week'
+import { parseWeek } from './src/data/week.ts'
 import fs from 'node:fs'
 import path from 'node:path'
 import react from '@vitejs/plugin-react'

@@ -2,7 +2,6 @@
  * Cinematic camera director:
  *  - Uses `framing.ts` (`freeRect`, texture zoom floor `minRangeFor`, North America orbital landing
  *    pose `36°N 104°W`, West US place pose, and Chase / Sweep / Settle boom choreography poses)
- *  - Bounded orbital libration (±9° lon / 140 s, ±2.5° lat / 190 s, 5 s resume + 2.5 s ramp)
  *  - Velocity-carry retargeting (`easeCarry`) when stepping between events mid-flight
  *  - Reduced-motion 300 ms ink cut fade quad (`createFadeMaterial`)
  *
@@ -13,7 +12,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { PerspectiveCamera, PlaneGeometry, Vector3 } from 'three'
 import { easeInOut } from '@/lib/ease'
-import { clamp, DEG, EARTH_RADIUS_KM } from '@/lib/geo'
+import { clamp, DEG, EARTH_RADIUS_KM, RAD } from '@/lib/geo'
 import { replayClock } from '@/state/replayClock'
 import { selectSelectedEvent, useApp, type CameraIntent } from '@/state/store'
 import {
@@ -45,8 +44,6 @@ import {
 import { createFadeMaterial } from './materials'
 import { FRAME, useRuntime } from './runtime'
 
-const RESUME_AFTER_MS = 5000
-const RAMP_S = 2.5
 const CUT_FADE_MS = 300
 const RETARGET_MIN_S = 1.8
 
@@ -134,8 +131,6 @@ export function CameraDirector() {
   const lastKey = useRef('')
   const lastGestureId = useRef(0)
   const lastAltPush = useRef(0)
-  const librationS = useRef(0)
-  const librationBlend = useRef(1)
   const userInterruptedSeq = useRef(false)
   const prevSeqPhase = useRef(rt.sequence.phase)
 
@@ -149,7 +144,9 @@ export function CameraDirector() {
     const stacked = isPhone(vp)
     const fov = fovFor(vp)
     const tanHalf = Math.tan((fov * DEG) / 2)
-    const floor = minRangeFor(vp, rt.textureLevel, rt.ctxKmPerTexel)
+    // A deep link can arrive while the one-kilopixel boot map is still active.
+    // Frame against attainable detail so a slow texture cannot lock us in orbit.
+    const floor = minRangeFor(vp, rt.textureLevel, 0.0272)
 
     // Track instantaneous visual velocity for smooth velocity-carry retargeting
     tmp.prevD.copy(pose.current.d)
@@ -239,7 +236,6 @@ export function CameraDirector() {
       lastGestureId.current = input.gestureId
       rt.inputAt = now
       userInterruptedSeq.current = true
-      librationBlend.current = 0
       if (flight.current.active) {
         flight.current.active = false
         rt.camera.flying = false
@@ -303,20 +299,7 @@ export function CameraDirector() {
         st.cameraIntent.kind === 'overview',
         floor,
       )
-      if (moved) {
-        rt.inputAt = now
-        librationBlend.current = 0
-      }
-
-      // Bounded orbital NA libration (±9° lon / 140 s, ±2.5° lat / 190 s, 5 s resume + 2.5 s ramp)
-      if (st.cameraIntent.kind === 'overview' && !rt.reducedMotion && !input.dragging && now - rt.inputAt > RESUME_AFTER_MS) {
-        librationBlend.current = Math.min(1, librationBlend.current + dt / RAMP_S)
-        librationS.current += dt * librationBlend.current
-        const dLon = 9.0 * Math.sin((2 * Math.PI * librationS.current) / 140)
-        const dLat = 2.5 * Math.sin((2 * Math.PI * librationS.current) / 190)
-        const libTarget = makePose(orbitalNaPose(vp, st.uiInsets, dLat, dLon), tmp.settlePose)
-        interpolatePose(pose.current, libTarget, damp(dt, 0.65) * librationBlend.current, 0, pose.current)
-      }
+      if (moved) rt.inputAt = now
     }
 
     // Update instantaneous camera velocity for future retargets
@@ -331,6 +314,10 @@ export function CameraDirector() {
     const altR = applyPoseToCamera(pose.current, camera, vp, fov, tmp)
     const altKm = altR * EARTH_RADIUS_KM
     rt.camera.altitudeKm = altKm
+    rt.camera.scripted = !userInterruptedSeq.current && (rt.camera.flying || rt.sequence.cameraActive)
+    rt.camera.focusLat = Math.asin(clamp(pose.current.d.y, -1, 1)) * RAD
+    rt.camera.focusLon = Math.atan2(-pose.current.d.z, pose.current.d.x) * RAD
+    rt.camera.kmPerPixel = pose.current.range * EARTH_RADIUS_KM * 2 * tanHalf / Math.max(1, vp.height) / Math.max(0.5, Math.cos(pose.current.tilt))
     rt.pxPerTexel = pxPerTexelAt(vp, pose.current.range, rt.textureLevel, rt.ctxKmPerTexel)
 
     // Reduced-motion 300 ms cut fade from ink

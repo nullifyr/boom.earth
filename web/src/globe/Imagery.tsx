@@ -10,8 +10,8 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, SRGBColorSpace, UnsignedByteType, Vector4, type Texture, type WebGLRenderer } from 'three'
+import { useApp } from '@/state/store'
 import { bboxAround } from '@/lib/geo'
-import { selectSelectedSummary, useApp } from '@/state/store'
 import { kmPerTexel } from './framing'
 import { FRAME, useRuntime, type GlobeRuntime } from './runtime'
 import { canUpload, decodeImageUrl, uploadStrip, type TexStrip } from './textures'
@@ -190,53 +190,42 @@ export function Imagery() {
     const dt = Math.min(0.1, Math.max(0, (now - state.last) / 1000))
     state.last = now
 
-    const st = useApp.getState()
     const p = rt.paint
     const mobile = rt.tier.mobile
     const px = mobile ? 1024 : 1536
 
-    // Target center: selected event anchor when viewing an event, else focused place in explore view
-    let targetLat: number | null = null
-    let targetLon: number | null = null
-    if (st.view === 'event') {
-      const sum = selectSelectedSummary(st)
-      if (sum) {
-        targetLat = sum.anchor_lat
-        targetLon = sum.anchor_lon
-      }
-    } else if (st.view === 'explore') {
-      targetLat = st.selectedPlace.lat
-      targetLon = st.selectedPlace.lon
-    }
-
-    // Quantize patch center to 0.25 deg (~25 km) so nearby Tucson events reuse one cached ±360 km patch!
-    const key =
-      targetLat !== null && targetLon !== null
-        ? `${(Math.round(targetLat * 4) / 4).toFixed(2)},${(Math.round(targetLon * 4) / 4).toFixed(2)}`
-        : ''
-
-    if (key !== state.wantKey) {
+    // Follow the look-at point even when the visitor only wheels or drags the globe.
+    // A coarse grid keeps address coordinates out of the regional request.
+    const camera = rt.camera
+    const intent = useApp.getState().cameraIntent
+    const target = intent.kind === 'event' && camera.scripted ? intent : null
+    const lat = Math.round(target?.lat ?? camera.focusLat)
+    const lon = Math.round(target?.lon ?? camera.focusLon)
+    const key = (target || (camera.kmPerPixel < 1.7 && !camera.flying && now - rt.inputAt > 250))
+      && Math.abs(lat) < 80 && Math.abs(lon) < 176 ? lat + ',' + lon : ''
+    if (key && key !== state.wantKey) {
       state.wantKey = key
-      state.want =
-        key && targetLat !== null && targetLon !== null
-          ? store.load(key, Math.round(targetLat * 4) / 4, Math.round(targetLon * 4) / 4, px)
-          : null
+      state.want = store.load(key, lat, lon, px)
+    } else if (!target && camera.kmPerPixel >= 2.2) {
+      state.wantKey = ''
+      state.want = null
     }
+    const wantedKey = state.wantKey
 
     const want = state.want
-    if (want && (want.state === 'decoded' || want.state === 'uploading') && canUpload(rt, now)) {
+    if (want && (want.state === 'decoded' || want.state === 'uploading') && (canUpload(rt, now) || (!!target && !document.hidden))) {
       store.upload(want)
     }
 
     // Bind ready patch once previous patch has faded out
-    if (want && want.state === 'ready' && state.boundKey !== key && p.uCtxOn.value <= 0.01) {
+    if (want && want.state === 'ready' && state.boundKey !== wantedKey && p.uCtxOn.value <= 0.01) {
       state.bound = want
-      state.boundKey = key
+      state.boundKey = wantedKey
       p.uCtxMap.value = want.tex!
       p.uCtxUv.value.copy(want.uv)
     }
 
-    const ctxWanted = !!key && !!state.bound && state.boundKey === key
+    const ctxWanted = !!wantedKey && !!state.bound && state.boundKey === wantedKey
     if (ctxWanted) {
       p.uCtxOn.value = rt.reducedMotion ? 1 : Math.min(1, p.uCtxOn.value + (dt * 1000) / CTX_FADE_IN_MS)
     } else if (p.uCtxOn.value > 0) {

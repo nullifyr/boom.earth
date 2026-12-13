@@ -6,7 +6,7 @@
  *  - BR: real sub-solar coordinates + live camera altitude (stays visible beside docked Sheet)
  */
 import { useEffect, useRef, useState } from 'react'
-import { useFeed } from '@/data/feed'
+import { archiveInfo, search, useFeed } from '@/data/feed'
 import { PRESET_PLACES } from '@/data/places'
 import { subsolarPoint } from '@/lib/geo'
 import { fmtLocalClock, fmtRelativeAge, fmtSun, fmtUtcDate, fmtUtcTime } from '@/lib/time'
@@ -53,19 +53,19 @@ function SceneClockLine() {
 export function Hud() {
   const now = useSecondNow()
   const view = useApp((st) => st.view)
-  const {head,failed}=useFeed()
+  const {head,failed,offset}=useFeed()
   const through=head?.status.observationsThrough
+  const delayed=failed || head?.status.state==='delayed' || (head?.status.expires && Date.parse(head.status.expires)<=now+offset)
   const dataSource = useApp((st) => st.dataSource)
   const catalog = useApp((st) => st.catalog)
   const cameraAltitudeKm = useApp((st) => st.cameraAltitudeKm)
   const setAboutOpen = useApp((st) => st.setAboutOpen)
   const backToLanding = useApp((st) => st.backToLanding)
-  const selectPlace = useApp((st) => st.selectPlace)
 
   const panelDocked = view !== 'landing'
   const sunStr = fmtSun(subsolarPoint(now))
   const boomCount = catalog ? catalog.events.filter((e) => e.verdict === 'sonic_boom' || e.verdict === 'likely_boom').length : 0
-  const stationCount = catalog?.total_stations ?? 0
+  const stationCount = catalog?.days.at(-1)?.station_reporting_count ?? 0
 
   return (
     <>
@@ -91,7 +91,7 @@ export function Hud() {
             <button
               type="button"
               className={cx(s.linkBtn, s.deskOnly)}
-              onClick={() => selectPlace(PRESET_PLACES[PRESET_PLACES.length - 1], true)}
+              onClick={() => void search(PRESET_PLACES[PRESET_PLACES.length - 1])}
             >
               ALL EVENTS
             </button>
@@ -115,16 +115,16 @@ export function Hud() {
       {!panelDocked ? (
         <CornerReadout corner="bl" className={s.blCorner}>
           <span>
-            {stationCount > 0 ? `${stationCount} STATIONS` : 'SENSORS —'}
+            {stationCount > 0 ? `${stationCount} SITES REPORTING` : 'SENSORS —'}
             <span className={s.sep}> · </span>
-            {catalog ? `${boomCount} BOOMS / ${catalog.total_days} D` : dataSource === 'unavailable' ? 'DATA UNAVAILABLE' : 'LOADING ARCHIVE'}
+            {catalog && archiveInfo ? `${archiveInfo.events} EVENTS / ${archiveInfo.days} ARCHIVED DAYS` : catalog ? `${boomCount} CANDIDATES / ${catalog.total_days} D` : dataSource === 'unavailable' ? 'DATA UNAVAILABLE' : 'LOADING ARCHIVE'}
           </span>
           <span className={s.dim}>
             {dataSource === 'synthetic' ? <span className={s.warn}>SIMULATED DATA</span>
               : dataSource === 'unavailable' ? 'OVERVIEW UNAVAILABLE'
-              : catalog ? <>ARCHIVE · THROUGH {catalog.days.at(-1)?.day}</> : 'LOADING…'}
+              : catalog ? <>REGIONAL · {catalog.days.at(-1)?.day}</> : 'LOADING…'}
             {catalog && <> · {through ? 'OBSERVED' : 'PUBLISHED'} {fmtRelativeAge(through??catalog.generated_at_utc, now)}</>}
-            {failed && <span className={s.warn}> · UPDATES DELAYED</span>}
+            {delayed && <span className={s.warn}> · UPDATES DELAYED</span>}
           </span>
         </CornerReadout>
       ) : null}

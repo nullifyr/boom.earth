@@ -312,7 +312,7 @@ export function NWaveWaterfall({
           <span className={s.subtitle}>
             {rows.length > 0 ? (
               <>
-                {rows.length} TRACES · {rateLabel} · ±{REDUCED_HALF_WINDOW_S.toFixed(1)} <span data-unit>s</span> ABOUT MODEL
+                {rows.length} {rows.length === 1 ? 'TRACE' : 'TRACES'} · {rateLabel} · ±{REDUCED_HALF_WINDOW_S.toFixed(1)} <span data-unit>s</span> ABOUT MODEL
               </>
             ) : (
               'EVENT WAVEFORM SNIPPETS'

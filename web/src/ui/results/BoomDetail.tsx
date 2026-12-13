@@ -1,3 +1,4 @@
+import { FlightCheck } from './FlightCheck'
 import { openSuccessor, shareLink, useFeed } from '@/data/feed'
 import { arrivalLabel } from '@/data/local'
 import { DataCredit } from '@/ui/system/DataCredit'
@@ -462,7 +463,7 @@ export function BoomDetail() {
               />
             </div>
           ) : (
-            <p className={s.footnote}>NO ADS-B CORROBORATION RECORD ATTACHED FOR THIS EVENT.</p>
+            <FlightCheck id={event.id} utc={event.t_utc} />
           )}
 
           {/* 05 / WHAT WE CAN'T SEE */}
@@ -477,8 +478,8 @@ export function BoomDetail() {
               reflect local acoustic shadows rather than no boom.
             </li>
             <li>
-              Many supersonic military sorties fly without civil ADS-B transponders; &ldquo;uncorroborated&rdquo; only
-              means no public transponder track matched the emission cone.
+              A nearby flight can be a coincidence. A match requires agreement with the measured station
+              arrivals. A gap in the flight archive leaves the source unresolved.
             </li>
           </ul>
         </>
