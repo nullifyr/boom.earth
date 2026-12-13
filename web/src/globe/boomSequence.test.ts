@@ -70,7 +70,7 @@ describe('BoomSequenceController choreography (Arm -> Chase -> Sweep -> Settle)'
     expect(sample.cameraActive).toBe(false)
   })
 
-  it('hands over immediately to manual mode and parks glow when paused', () => {
+  it('hands over immediately to manual mode and preserves a valid paused freeze-frame', () => {
     const cfg = buildSequenceConfig(flagship, false)
     const ctrl = new BoomSequenceController(cfg)
     ctrl.enterManual(12.5)
@@ -78,9 +78,9 @@ describe('BoomSequenceController choreography (Arm -> Chase -> Sweep -> Settle)'
 
     const paused = ctrl.step(0.016, 12.5, false, 5)
     expect(paused.phase).toBe('manual')
-    expect(paused.coneOpacity).toBe(0)
-    expect(paused.liveGlow).toBe(0)
-    expect(paused.fanOpacity).toBe(1)
+    expect(paused.coneOpacity).toBe(1)
+    expect(paused.liveGlow).toBe(1)
+    expect(paused.fanOpacity).toBe(0.35)
 
     const playing = ctrl.step(0.016, 12.5, true, 5)
     expect(playing.coneOpacity).toBe(1)

@@ -27,7 +27,7 @@ export function mountScene(canvas: HTMLCanvasElement, rt: GlobeRuntime, fail: (e
   let previous: number | undefined
   let count = 0, elapsed = 0
   const invalidate = () => {
-    if (!pending && !disposed && !document.hidden) pending = requestAnimationFrame(render)
+    if (!pending && !disposed && !document.hidden && !useApp.getState().aboutOpen) pending = requestAnimationFrame(render)
   }
   const hdr = new HDRPipeline(dev)
   const planet = createPlanet(dev, invalidate)
@@ -41,12 +41,15 @@ export function mountScene(canvas: HTMLCanvasElement, rt: GlobeRuntime, fail: (e
   const frame: RenderFrame = {
     gl, vp: new Float32Array(16), proj: new Float32Array(16), view: new Float32Array(16),
     eye: [0, 0, 0], sun: [0, 0, 0], fov: 38, width: 0, height: 0, now: 0, dpr: 1,
-    reduced: motion.matches, drawLines: () => {},
+    reduced: motion.matches, cameraFlying: false, drawLines: () => {},
   }
 
   function render(now: number) {
     pending = 0
-    if (disposed || document.hidden || gl.isContextLost()) return
+    if (disposed || document.hidden || gl.isContextLost() || useApp.getState().aboutOpen) {
+      previous = undefined
+      return
+    }
     try {
       const w = canvas.clientWidth, h = canvas.clientHeight
       if (!w || !h) return
@@ -63,6 +66,7 @@ export function mountScene(canvas: HTMLCanvasElement, rt: GlobeRuntime, fail: (e
       frame.dpr = dpr
       frame.now = now
       frame.reduced = motion.matches
+      frame.cameraFlying = cam.flying
       if (canvas.width !== frame.width || canvas.height !== frame.height) {
         canvas.width = frame.width
         canvas.height = frame.height
@@ -120,14 +124,18 @@ export function mountScene(canvas: HTMLCanvasElement, rt: GlobeRuntime, fail: (e
   }
   document.addEventListener('visibilitychange', visibility)
   motion.addEventListener('change', invalidate)
-  const unsubscribe = useApp.subscribe(invalidate)
+  const unsubscribe = useApp.subscribe((next, prev) => {
+    if (next.aboutOpen !== prev.aboutOpen) previous = undefined
+    invalidate()
+  })
   const unclock = replayClock.subscribe(invalidate)
   // A stalled map fetch must not stall signed-feed refresh or deep links.
   const bootDeadline = window.setTimeout(() => {
     if (!useApp.getState().globeReady) useApp.getState().setGlobeReady(true)
   }, 3200)
   const refresh = window.setInterval(() => {
-    if (!selectSelectedEvent(useApp.getState())) invalidate()
+    const st = useApp.getState()
+    if (!st.aboutOpen && !selectSelectedEvent(st)) invalidate()
   }, 60000)
   invalidate()
   return () => {

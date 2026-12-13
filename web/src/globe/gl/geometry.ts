@@ -272,7 +272,7 @@ export class DynamicShockCone {
   }
 
   /** Update apex + curved ground footprint points and compute smooth analytic surface normals. */
-  update(apex: readonly number[], footPts: readonly { world: Vec3; side: number }[], count: number) {
+  update(apex: readonly number[], footPts: readonly { world: { readonly [index: number]: number }; side: number }[], count: number) {
     const n = Math.min(count, this.maxCols)
     if (n < 2) {
       this.indexCount = 0

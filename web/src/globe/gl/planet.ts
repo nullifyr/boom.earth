@@ -62,9 +62,15 @@ export function createPlanet(dev: GLDevice, invalidate: () => void) {
 
   async function vectors(name: string, install: (data: ArrayBuffer) => void) {
     try {
-      const res = await fetch('/data/' + name + '.bin', { signal })
+      const compressed = name === 'coast' && typeof DecompressionStream !== 'undefined'
+      const res = await fetch('/data/' + name + (compressed ? '.bin.gz' : '.bin'), { signal })
       if (!res.ok) return
-      const data = await res.arrayBuffer()
+      let data = await res.arrayBuffer()
+      // Fetch may already have decoded a gzip Content-Encoding from a static host.
+      if (compressed && new DataView(data).getUint16(0) === 0x1f8b) {
+        const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
+        data = await new Response(stream).arrayBuffer()
+      }
       if (!signal.aborted) {
         install(data)
         invalidate()
@@ -229,8 +235,8 @@ export function createPlanet(dev: GLDevice, invalidate: () => void) {
     // 5. Crisp Vector Coastlines (yields gracefully to real 30m DEM island shorelines when loaded!)
     if (coastLines) {
       const baseAlpha = lerp(0.14, 0.035, smoothstep(550, 7000, cam.altKm))
-      const coastAlpha = baseAlpha * (patch.hasDem ? lerp(1.0, 0.08, detailFade) : 1.0)
-      drawHairlines(coastLines, [0.84, 0.81, 0.74], 1.0, coastAlpha, 0, 0, 1.4)
+      const coastFade = patch.hasDem ? 1 - detailFade : 1
+      drawHairlines(coastLines, [0.84, 0.81, 0.74], 1.0, baseAlpha * coastFade, 0, 0, 1.4 * coastFade)
     }
 
     frame.drawLines = drawHairlines

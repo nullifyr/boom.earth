@@ -177,19 +177,19 @@ export class RegionalTerrainLoader {
 
     this.wantedKey = plan.key
     this.abortOtherLoads(plan.key)
-    const cached = this.cache.get(plan.key)
-    if (cached && isMeaningful(cached)) {
-      this.touch(plan.key, cached)
-      this.currentKey = plan.key
-      if ((!cached.hasColor || !cached.hasDem) && !this.jobs.has(plan.key) &&
-          (this.retryAt.get(plan.key) ?? 0) <= performance.now()) this.startLoad(cached, plan)
-      return cached
-    }
+    const current = this.currentKey ? this.cache.get(this.currentKey) : undefined
+    const patch = this.cache.get(plan.key) ?? this.remember(plan.key, makePatch(plan, this.fallbackColor, this.fallbackDem))
+    if ((!patch.hasColor || !patch.hasDem) && !this.jobs.has(plan.key) &&
+        (this.retryAt.get(plan.key) ?? 0) <= performance.now()) this.startLoad(patch, plan)
 
-    this.currentKey = null
-    const patch = cached ?? this.remember(plan.key, makePatch(plan, this.fallbackColor, this.fallbackDem))
-    if (!this.jobs.has(plan.key) && (this.retryAt.get(plan.key) ?? 0) <= performance.now()) this.startLoad(patch, plan)
-    return this.fallback()
+    // Keep the last usable mosaic in its original coordinates while either
+    // layer is still catching up. A failed refinement can still use its sibling.
+    const waiting = this.jobs.has(plan.key) && current &&
+      ((current.hasColor && !patch.hasColor) || (current.hasDem && !patch.hasDem))
+    if (waiting || !isMeaningful(patch)) return current ?? this.fallback()
+    this.touch(plan.key, patch)
+    this.currentKey = plan.key
+    return patch
   }
 
   dispose() {
@@ -339,10 +339,7 @@ export class RegionalTerrainLoader {
   private publish(job: LoadJob, patch: RegionalPatch) {
     if (this.disposed || job.controller.signal.aborted || this.jobs.get(job.key) !== job) return
     this.touch(job.key, patch)
-    if (this.wantedKey === job.key && this.generation === job.generation) {
-      this.currentKey = job.key
-      this.invalidate()
-    }
+    if (this.wantedKey === job.key && this.generation === job.generation) this.invalidate()
   }
 
   private abortOtherLoads(keep: string | null) {

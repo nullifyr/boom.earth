@@ -139,9 +139,11 @@ export class BoomSequenceController {
         effectiveRate: playing ? (manualRate ?? 5) : 0,
         playing,
         carpetOpacity: 1,
-        coneOpacity: playing && inCarpet ? 1 : 0,
-        fanOpacity: playing ? 0.35 : 1,
-        liveGlow: playing ? 1 : 0,
+        // Manual pause is a freeze-frame, not a transition to the parked state.
+        // Keep the replay geometry alive while the clock is in its valid carpet range.
+        coneOpacity: inCarpet ? 1 : 0,
+        fanOpacity: inCarpet ? 0.35 : 1,
+        liveGlow: inCarpet ? 1 : 0,
         sweepBlend: 1,
         cameraActive: false,
       }

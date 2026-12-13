@@ -102,12 +102,14 @@ void main() {
   vec3 dayTex = texture(uDay, vUv).rgb;
   vec3 s2Raw = vec3(0.0);
   float detailed = 0.0;
+  float neighborhood = 0.0;
   float demBlend = 0.0;
   float demLandMask = 1.0;
   float demAO = 1.0;
   float demElevNorm = 0.0;
 
   vec2 dUv = patchUv(suv, uDetailBounds);
+  vec2 dUvDx = dFdx(dUv), dUvDy = dFdy(dUv);
   float inPatch = step(0.001, dUv.x) * step(dUv.x, 0.999) * step(0.001, dUv.y) * step(dUv.y, 0.999);
 
   if (inPatch > 0.5 && uDetailDemOn > 0.001 && uDemOn > 0.5) {
@@ -143,7 +145,10 @@ void main() {
   }
 
   if (inPatch > 0.5 && uDetailColorOn > 0.001) {
-    s2Raw = textureGrad(uDetailColor, dUv, dFdx(dUv), dFdy(dUv)).rgb;
+    s2Raw = textureGrad(uDetailColor, dUv, dUvDx, dUvDy).rgb;
+    if (NdL < 0.04) {
+      neighborhood = luma(textureGrad(uDetailColor, dUv, 4.0 * dUvDx, 4.0 * dUvDy).rgb);
+    }
     // Trim Sentinel-2 cleanly to DEM land where DEM is active -> eliminates blocky ocean tile squares!
     float validPx = smoothstep(0.0008, 0.008, luma(s2Raw)) * demLandMask;
     float m = uDetailColorOn * edgeMask(dUv, 0.14) * validPx;
@@ -187,10 +192,14 @@ void main() {
   vec3 cityCol = mix(vec3(1.0, 0.46, 0.12), vec3(1.0, 0.80, 0.48), lights * lights * 0.85);
 
   // Sharpen the coarse light map using daytime reflectance and local contrast.
-  float s2Lum = luma(s2Raw);
-  float urbanDetail = smoothstep(0.08, 0.28, s2Lum) * (0.35 + 0.65 * smoothstep(0.015, 0.10, length(fwidth(s2Raw))));
-  float coarseDamp = mix(2.2, 0.45, demBlend);
-  float cityIntensity = mix(lights * coarseDamp, lights * (0.04 + 1.45 * urbanDetail), detailed);
+  float contrast = fwidth(luma(s2Raw));
+  float ridge = max(0.0, luma(s2Raw) - neighborhood);
+  float streets = smoothstep(0.012, 0.19, ridge) * smoothstep(0.025, 0.20, contrast);
+  float regional = 1.0 - smoothstep(0.16, 0.48, length(uCamPos) - 1.0);
+  // The broad orbital glow should never compete with the signal when zoomed in.
+  float fineLights = lights * mix(0.042, 0.019 + 0.53 * streets, detailed);
+  float cityIntensity = mix(2.2 * lights, fineLights, regional);
+  cityCol = mix(cityCol, vec3(1.0, 0.49, 0.13), regional);
   vec3 city = cityCol * cityIntensity * lightsOn * (1.0 - 0.50 * cloudHere * uCloudFade);
 
   // Raking blue-silver moonlight over DEM mountain ridges (sculpts Santa Catalinas & Aleutian volcanoes at night!)
@@ -200,7 +209,7 @@ void main() {
   vec3 nightOcean = vec3(0.0022, 0.0042, 0.0085);
   vec3 nightLand = vec3(0.0055, 0.0085, 0.0145) + vec3(0.010, 0.015, 0.024) * luma(dayTex);
   vec3 nightBase = mix(nightLand, nightOcean, ocean) * mix(1.0, moonRelief, demBlend);
-  vec3 moonlitDetail = (vec3(0.008, 0.014, 0.024) + dayTex * vec3(0.075, 0.11, 0.185)) * moonRelief;
+  vec3 moonlitDetail = (vec3(0.004, 0.007, 0.015) + dayTex * vec3(0.018, 0.028, 0.052)) * moonRelief;
   vec3 night = mix(nightBase, moonlitDetail, detailed) + city;
 
   float dayMix = smoothstep(-0.07, 0.10, NdL);

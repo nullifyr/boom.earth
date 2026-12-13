@@ -99,6 +99,18 @@ describe('Sonic boom hyperbolic carpet geometry & Mach cone extraction', () => {
     expect(pose!.up.length()).toBeCloseTo(1, 5)
   })
 
+  it('extrapolates a late track pose through the valid +35 s margin', () => {
+    const demo = getDemoStore()
+    const flagship = demo.bundlesByRelPath['v1/days/region=tucson/2026-11-05-g000001.json'].events[0]
+    const last = flagship.track_pts.at(-1)!
+    const pose = interpolateTrackAt(flagship.track_pts, last.t_rel_s + 35)
+    expect(pose).not.toBeNull()
+    expect(pose!.inRange).toBe(true)
+    expect(pose!.world.distanceTo(interpolateTrackAt(flagship.track_pts, last.t_rel_s)!.world)).toBeGreaterThan(1e-5)
+    expect(pose!.forward.length()).toBeCloseTo(1, 5)
+    expect(Math.abs(pose!.forward.dot(pose!.up))).toBeLessThan(1e-5)
+  })
+
   it('keeps unresolved track geometry elevated and independent of carpet geometry', () => {
     const points = buildHypotheticalTrackPoints([
       { t_rel_s: -4, lat: 32, lon: -110, alt_km: 0 },

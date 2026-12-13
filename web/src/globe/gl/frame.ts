@@ -14,6 +14,7 @@ export interface RenderFrame {
   fov: number
   now: number
   reduced: boolean
+  cameraFlying: boolean
   drawLines: (lines: InstancedHairlines, color: Vec3, width: number, opacity: number,
     dashLen?: number, dashGap?: number, nightBoost?: number) => void
 }

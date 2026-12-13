@@ -5,10 +5,12 @@ import type { BoomSequenceSample } from '../boomSequence'
 import {
   CONE_FOOT_LIFT,
   createAircraftScratch,
-  extractWavefrontIsochrone,
+  createWavefrontPool,
+  extractWavefrontIsochroneInto,
   interpolateTrackAtInto,
   type InterpolatedAircraft,
   type GeometryVec3,
+  type WavefrontPoint,
 } from '../carpetMesh'
 import { RIBBON_FRAG, RIBBON_VERT, CONE_FRAG, CONE_VERT, AIRCRAFT_FRAG, AIRCRAFT_VERT } from '../shaders/boom'
 import { createProgram, type Program } from './context'
@@ -24,6 +26,7 @@ import {
   EARTH_RADIUS_KM,
   latLonToWorld,
   mat4Basis,
+  normalize,
   type Vec3,
 } from './math'
 import type { RenderFrame } from './frame'
@@ -43,6 +46,7 @@ interface EventResources {
   contrail: InstancedHairlines
   needles: InstancedHairlines
   cone: DynamicShockCone
+  wavefront: WavefrontPoint[]
   dispose(): void
 }
 
@@ -112,6 +116,7 @@ function makeResources(gl: WebGL2RenderingContext, event: PublishedEvent): Event
   const contrail = new InstancedHairlines(gl, 48, true)
   const needles = new InstancedHairlines(gl, Math.max(1, event.picks.length), true)
   const cone = new DynamicShockCone(gl, Math.max(2, event.carpet_grid.y_km.length))
+  const wavefront = createWavefrontPool(event.carpet_grid.y_km.length)
 
   const segments = (left: readonly FanPoint[], right: readonly FanPoint[]): { data: Float32Array; count: number } => {
     const leftData = lineData(left, 1.00058, 0.62)
@@ -138,6 +143,7 @@ function makeResources(gl: WebGL2RenderingContext, event: PublishedEvent): Event
     contrail,
     needles,
     cone,
+    wavefront,
     dispose: () => {
       carpet?.dispose(); fan68.dispose(); fan95.dispose(); track.dispose(); contrail.dispose(); needles.dispose(); cone.dispose()
     },
@@ -154,6 +160,7 @@ export class ReplayLayer {
   private resources: EventResources | null = null
   private readonly craftModel = new Float32Array(16)
   private readonly craft: InterpolatedAircraft = createAircraftScratch()
+  private readonly contrailScratch: InterpolatedAircraft = createAircraftScratch()
   private readonly contrailData = new Float32Array(48 * 9)
   private readonly needleData = new Float32Array(128 * 9)
 
@@ -192,11 +199,12 @@ export class ReplayLayer {
     this.drawNeedles(resources.needles, event, sample.relS, frame)
     if (sample.coneOpacity <= .003) return null
     const ok = interpolateTrackAtInto(event.track_pts, sample.relS, this.craft)
-    const firstTrackS = event.track_pts[0]?.t_rel_s
-    const lastTrackS = event.track_pts[event.track_pts.length - 1]?.t_rel_s
-    if (!ok || !this.craft.inRange || firstTrackS === undefined || lastTrackS === undefined || sample.relS < firstTrackS || sample.relS > lastTrackS) return null
-    if (sample.playing && sample.coneOpacity > 0.003) this.drawContrail(resources.contrail, event, sample.relS, frame)
-    this.drawCone(resources.cone, event, sample, frame)
+    if (!ok || !this.craft.inRange) return null
+    // A manual pause owns a frozen frame. Natural settle is deliberately not a
+    // manual freeze, so its parked cone can bow out without retaining a contrail.
+    if ((sample.playing || sample.phase === 'manual') && sample.coneOpacity > 0.003)
+      this.drawContrail(resources.contrail, event, sample.relS, frame)
+    this.drawCone(resources.cone, resources.wavefront, event, sample, frame)
     this.drawAircraft(frame)
     return { world: tuple(this.craft.world), altKm: this.craft.altKm }
   }
@@ -229,10 +237,11 @@ export class ReplayLayer {
     let count = 0
     const previous: Vec3 = [0, 0, 0]
     const current: Vec3 = [0, 0, 0]
-    const tmp: InterpolatedAircraft = this.craft
+    const tmp = this.contrailScratch
+    const trailStart = Math.max(event.track_pts[0].t_rel_s - 5, relS - 38)
     for (let i = 0; i <= n; i++) {
       const f = i / n
-      if (!interpolateTrackAtInto(event.track_pts, relS - (1 - f) * 38, tmp)) continue
+      if (!interpolateTrackAtInto(event.track_pts, trailStart + f * (relS - trailStart), tmp)) continue
       current[0] = tmp.world[0]; current[1] = tmp.world[1]; current[2] = tmp.world[2]
       if (i > 0 && count < 48) {
         const o = count * 9
@@ -247,10 +256,10 @@ export class ReplayLayer {
     if (count > 0) frame.drawLines(lines, BONE, 1.2, 0.58, 0, 0)
   }
 
-  private drawCone(cone: DynamicShockCone, event: PublishedEvent, sample: BoomSequenceSample, frame: RenderFrame): void {
+  private drawCone(cone: DynamicShockCone, wavefront: WavefrontPoint[], event: PublishedEvent, sample: BoomSequenceSample, frame: RenderFrame): void {
     if (sample.coneOpacity <= 0.003) return
-    const feet = extractWavefrontIsochrone(event.carpet_grid, sample.relS, CONE_FOOT_LIFT)
-    cone.update(tuple(this.craft.world), feet.map((foot) => ({ world: tuple(foot.world), side: foot.side })), feet.length)
+    const count = extractWavefrontIsochroneInto(event.carpet_grid, sample.relS, wavefront, CONE_FOOT_LIFT)
+    cone.update(tuple(this.craft.world), wavefront, count)
     if (cone.indexCount <= 0) return
     const gl = this.gl
     gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthMask(false)
@@ -273,6 +282,7 @@ export class ReplayLayer {
     const right: Vec3 = [0, 0, 0]
     const up = tuple(this.craft.up), forward = tuple(this.craft.forward), pos = tuple(this.craft.world)
     cross(up, forward, right)
+    normalize(right)
     const dist = Math.hypot(pos[0] - frame.eye[0], pos[1] - frame.eye[1], pos[2] - frame.eye[2])
     const worldPerPhysicalPx = (2 * dist * Math.tan((frame.fov * Math.PI) / 360)) / Math.max(1, frame.height)
     mat4Basis(right, up, forward, pos, 26 * frame.dpr * worldPerPhysicalPx, this.craftModel)

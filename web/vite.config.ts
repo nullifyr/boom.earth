@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { parseWeek } from './src/data/week.ts'
 import fs from 'node:fs'
@@ -57,7 +58,7 @@ function cartography(): Plugin {
       offset += 2
     })
   })
-  const assets = { 'data/stars.bin': sky, 'data/coast.bin': coast }
+  const assets = { 'data/stars.bin': sky, 'data/coast.bin': coast, 'data/coast.bin.gz': gzipSync(coast, { level: 9 }) }
   return {
     name: 'cartography',
     generateBundle() {

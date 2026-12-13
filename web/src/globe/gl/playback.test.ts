@@ -21,7 +21,9 @@ it('lets a manual seek own the replay until an explicit restart and parks on red
   replayClock.configure(clock)
   expect(step(event, 1, false, .01).phase).toBe('arm')
   replayClock.seek(8)
-  expect(step(event, 1, false, 0)).toMatchObject({ phase: 'manual', relS: 8 })
+  expect(step(event, 1, false, 0)).toMatchObject({
+    phase: 'manual', relS: 8, coneOpacity: 1, liveGlow: 1,
+  })
   replayClock.configure(clock)
   expect(step(event, 2, false, .01).phase).toBe('arm')
   expect(step(event, 2, true, .01)).toMatchObject({ phase: 'settle', cameraActive: false, playing: false })

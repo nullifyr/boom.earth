@@ -217,6 +217,7 @@ export class SensorLayer {
   private sourceCatalog: AppState['catalog'] | null = null
   private sourceSnapshot: AppState['snapshot'] | null = null
   private sourceEvent: PublishedEvent | null | undefined
+  private capacityBytes = 0
   private gpuData = new Float32Array(0)
   private projected: Vec3 = [0, 0, 0]
   private pulse = {
@@ -274,7 +275,7 @@ export class SensorLayer {
     let best: PickedPoint | null = null
     let bestDistance = HIT_RADIUS_PX
     for (const item of this.points) {
-      const facing = dot3(item.normal, frame.eye) - dot3(item.normal, item.world)
+      const facing = facingCosine(item.normal, frame.eye, item.world)
       if (facing <= 0) continue
       const w = projectWorld(frame.vp, item.world, this.projected)
       if (w <= 0 || this.projected[2] < -1 || this.projected[2] > 1) continue
@@ -306,7 +307,7 @@ export class SensorLayer {
       this.anchor.visible = false
       return
     }
-    const facing = dot3(item.normal, frame.eye) - dot3(item.normal, item.world)
+    const facing = facingCosine(item.normal, frame.eye, item.world)
     this.anchor.visible = facing > 0.05
     if (!this.anchor.visible) return
     const ndc: Vec3 = [0, 0, 0]
@@ -416,7 +417,11 @@ export class SensorLayer {
     const gl = this.gl
     gl.bindVertexArray(this.vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW)
+    if (data.byteLength > this.capacityBytes) {
+      this.capacityBytes = data.byteLength
+      gl.bufferData(gl.ARRAY_BUFFER, this.capacityBytes, gl.DYNAMIC_DRAW)
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data)
     gl.enable(gl.DEPTH_TEST)
     gl.depthMask(false)
     gl.disable(gl.CULL_FACE)
@@ -477,8 +482,9 @@ export class SensorLayer {
   }
 }
 
-function dot3(a: readonly number[], b: readonly number[]) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export function facingCosine(normal: Vec3, eye: Vec3, point: Vec3) {
+  const dx = eye[0] - point[0], dy = eye[1] - point[1], dz = eye[2] - point[2]
+  return (normal[0] * dx + normal[1] * dy + normal[2] * dz) / (Math.hypot(dx, dy, dz) || 1)
 }
 
 class PlaceMarkerLayer {
@@ -491,7 +497,11 @@ class PlaceMarkerLayer {
   private opacity = 0
   private lastNow: number | undefined
   private disposed = false
-  private place: Vec3 = [0, 0, 0]
+  private readonly place: Vec3 = [0, 0, 0]
+  private readonly surface: Vec3 = [0, 0, 0]
+  private readonly position = new Float32Array(3)
+  private lat = NaN
+  private lon = NaN
 
   constructor(_canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, rt: GlobeRuntime, _invalidate: () => void) {
     this.gl = gl
@@ -502,6 +512,7 @@ class PlaceMarkerLayer {
     gl.bindVertexArray(this.vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
     gl.enableVertexAttribArray(0)
+    gl.bufferData(gl.ARRAY_BUFFER, this.position.byteLength, gl.DYNAMIC_DRAW)
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0)
     gl.bindVertexArray(null)
     this.anchor = createAnchor()
@@ -511,12 +522,19 @@ class PlaceMarkerLayer {
   draw(st: AppState, _event: PublishedEvent | null, sample: BoomSequenceSample, frame: RenderFrame): boolean {
     if (this.disposed) return false
     const place = st.selectedPlace
-    const camera = frame as RenderFrame & { cameraFlying?: boolean; flying?: boolean }
-    const flying = Boolean(camera.cameraFlying || camera.flying || sample.cameraActive)
+    const flying = frame.cameraFlying || sample.cameraActive
     const show = st.view !== 'landing' && place.id !== 'all'
-    const surface = latLonToWorld(place.lat, place.lon, 1)
-    this.place = latLonToWorld(place.lat, place.lon, PLACE_LIFT)
-    const facing = dot3(surface, frame.eye) - dot3(surface, this.place)
+    if (show && (place.lat !== this.lat || place.lon !== this.lon)) {
+      this.lat = place.lat
+      this.lon = place.lon
+      latLonToWorld(place.lat, place.lon, 1, this.surface)
+      latLonToWorld(place.lat, place.lon, PLACE_LIFT, this.place)
+      this.position.set(this.place)
+      const gl = this.gl
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.position)
+    }
+    const facing = facingCosine(this.surface, frame.eye, this.place)
     const visible = show && facing > 0.14 && !flying
     const dt = this.lastNow === undefined ? 0 : Math.min(0.1, Math.max(0, (frame.now - this.lastNow) / 1000))
     this.lastNow = frame.now
@@ -542,7 +560,6 @@ class PlaceMarkerLayer {
     const gl = this.gl
     gl.bindVertexArray(this.vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.place), gl.DYNAMIC_DRAW)
     gl.enable(gl.DEPTH_TEST)
     gl.depthMask(false)
     gl.disable(gl.CULL_FACE)
@@ -553,8 +570,9 @@ class PlaceMarkerLayer {
     gl.uniform3fv(this.program.u.uCamPos, frame.eye)
     gl.uniform1f(this.program.u.uSizePx, 160)
     gl.uniform1f(this.program.u.uDpr, frame.dpr)
-    gl.uniform1f(this.program.u.uRing, 14 * (2 - (flying ? 0.25 : 1)))
-    gl.uniform1f(this.program.u.uLock, flying ? 0.25 : 1)
+    const lock = this.opacity / .92
+    gl.uniform1f(this.program.u.uRing, 14 * (2 - lock))
+    gl.uniform1f(this.program.u.uLock, lock)
     gl.uniform1f(this.program.u.uOpacity, this.opacity)
     gl.uniform3fv(this.program.u.uColor, BONE)
     gl.uniform3fv(this.program.u.uInk, INK)

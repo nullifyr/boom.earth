@@ -115,6 +115,16 @@ interface MipLevel {
   h: number
 }
 
+interface PipelineTargets {
+  msaaFbo: WebGLFramebuffer | null
+  msaaColor: WebGLRenderbuffer | null
+  msaaDepth: WebGLRenderbuffer | null
+  resolveFbo: WebGLFramebuffer
+  resolveTex: WebGLTexture
+  resolveDepth: WebGLRenderbuffer | null
+  mips: MipLevel[]
+}
+
 export class HDRPipeline {
   private readonly dev: GLDevice
   private readonly vao: WebGLVertexArrayObject
@@ -132,6 +142,9 @@ export class HDRPipeline {
   private mips: MipLevel[] = []
   private w = 0
   private h = 0
+  private unavailable = false
+  private msaaUnavailable = false
+  private floatUnavailable = false
 
   constructor(dev: GLDevice) {
     this.dev = dev
@@ -143,12 +156,12 @@ export class HDRPipeline {
     this.compProg = createProgram(gl, FS_VERT, COMPOSITE_FRAG)
   }
 
-  private allocTex(w: number, h: number): WebGLTexture {
-    const { gl, hasFloatColor } = this.dev
-    const tex = gl.createTexture()!
+  private allocTex(w: number, h: number, internal: number): WebGLTexture {
+    const { gl } = this.dev
+    const tex = gl.createTexture()
+    if (!tex) throw Error('texture allocation failed')
     gl.bindTexture(gl.TEXTURE_2D, tex)
-    const internal = hasFloatColor ? gl.RGBA16F : gl.RGBA8
-    const type = hasFloatColor ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE
+    const type = internal === gl.RGBA16F ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE
     gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, gl.RGBA, type, null)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
@@ -157,76 +170,170 @@ export class HDRPipeline {
     return tex
   }
 
-  private releaseTargets() {
-    const { gl } = this.dev
-    if (this.msaaFbo) gl.deleteFramebuffer(this.msaaFbo)
-    if (this.msaaColor) gl.deleteRenderbuffer(this.msaaColor)
-    if (this.msaaDepth) gl.deleteRenderbuffer(this.msaaDepth)
-    if (this.resolveFbo) gl.deleteFramebuffer(this.resolveFbo)
-    if (this.resolveTex) gl.deleteTexture(this.resolveTex)
-    if (this.resolveDepth) gl.deleteRenderbuffer(this.resolveDepth)
-    for (const m of this.mips) {
-      gl.deleteFramebuffer(m.fbo)
-      gl.deleteTexture(m.tex)
+  private contextLost(): boolean {
+    try {
+      return typeof this.dev.gl.isContextLost === 'function' && this.dev.gl.isContextLost()
+    } catch {
+      return true
     }
+  }
+
+  private deleteTargets(targets: Partial<PipelineTargets>) {
+    const { gl } = this.dev
+    const drop = (action: () => void) => {
+      try { action() } catch { /* Context loss makes deletion a no-op. */ }
+    }
+    if (targets.msaaFbo) drop(() => gl.deleteFramebuffer(targets.msaaFbo!))
+    if (targets.msaaColor) drop(() => gl.deleteRenderbuffer(targets.msaaColor!))
+    if (targets.msaaDepth) drop(() => gl.deleteRenderbuffer(targets.msaaDepth!))
+    if (targets.resolveFbo) drop(() => gl.deleteFramebuffer(targets.resolveFbo!))
+    if (targets.resolveTex) drop(() => gl.deleteTexture(targets.resolveTex!))
+    if (targets.resolveDepth) drop(() => gl.deleteRenderbuffer(targets.resolveDepth!))
+    for (const m of targets.mips ?? []) {
+      drop(() => gl.deleteFramebuffer(m.fbo))
+      drop(() => gl.deleteTexture(m.tex))
+    }
+  }
+
+  private releaseTargets() {
+    this.deleteTargets({
+      msaaFbo: this.msaaFbo,
+      msaaColor: this.msaaColor,
+      msaaDepth: this.msaaDepth,
+      resolveFbo: this.resolveFbo ?? undefined,
+      resolveTex: this.resolveTex ?? undefined,
+      resolveDepth: this.resolveDepth ?? undefined,
+      mips: this.mips,
+    })
     this.msaaFbo = this.resolveFbo = null
     this.msaaColor = this.msaaDepth = this.resolveDepth = null
     this.resolveTex = null
     this.mips = []
   }
 
+  private checkComplete(label: string) {
+    const { gl } = this.dev
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      throw Error(`${label} framebuffer unavailable`)
+    }
+  }
+
+  private allocateTargets(w: number, h: number, internal: number, samples: number): PipelineTargets {
+    const { gl } = this.dev
+    const targets: Partial<PipelineTargets> = { msaaFbo: null, msaaColor: null, msaaDepth: null, resolveDepth: null, mips: [] }
+    try {
+      targets.resolveTex = this.allocTex(w, h, internal)
+      const resolveFbo = gl.createFramebuffer()
+      if (!resolveFbo) throw Error('resolve framebuffer allocation failed')
+      targets.resolveFbo = resolveFbo
+      gl.bindFramebuffer(gl.FRAMEBUFFER, targets.resolveFbo)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, targets.resolveTex, 0)
+      this.checkComplete('resolve')
+
+      if (samples > 0) {
+        targets.msaaFbo = gl.createFramebuffer()
+        if (!targets.msaaFbo) throw Error('MSAA framebuffer allocation failed')
+        gl.bindFramebuffer(gl.FRAMEBUFFER, targets.msaaFbo)
+        targets.msaaColor = gl.createRenderbuffer()
+        if (!targets.msaaColor) throw Error('MSAA color allocation failed')
+        gl.bindRenderbuffer(gl.RENDERBUFFER, targets.msaaColor)
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, internal, w, h)
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, targets.msaaColor)
+
+        targets.msaaDepth = gl.createRenderbuffer()
+        if (!targets.msaaDepth) throw Error('MSAA depth allocation failed')
+        gl.bindRenderbuffer(gl.RENDERBUFFER, targets.msaaDepth)
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, w, h)
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, targets.msaaDepth)
+        this.checkComplete('MSAA scene')
+      } else {
+        targets.resolveDepth = gl.createRenderbuffer()
+        if (!targets.resolveDepth) throw Error('resolve depth allocation failed')
+        gl.bindRenderbuffer(gl.RENDERBUFFER, targets.resolveDepth)
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h)
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, targets.resolveDepth)
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, targets.resolveFbo)
+      this.checkComplete('resolve')
+
+      let mw = Math.max(2, w >> 1)
+      let mh = Math.max(2, h >> 1)
+      for (let i = 0; i < 5; i++) {
+        const tex = this.allocTex(mw, mh, internal)
+        const fbo = gl.createFramebuffer()
+        if (!fbo) {
+          gl.deleteTexture(tex)
+          throw Error('bloom framebuffer allocation failed')
+        }
+        const mip = { fbo, tex, w: mw, h: mh }
+        targets.mips!.push(mip)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
+        this.checkComplete(`bloom mip ${i}`)
+        mw = Math.max(2, mw >> 1)
+        mh = Math.max(2, mh >> 1)
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      return targets as PipelineTargets
+    } catch (error) {
+      this.deleteTargets(targets)
+      throw error
+    }
+  }
+
   resize(w: number, h: number) {
-    if (w === this.w && h === this.h) return
+    if (this.unavailable || this.contextLost()) return
+    if (w === this.w && h === this.h && this.resolveFbo && this.mips.length === 5) return
     this.releaseTargets()
     this.w = Math.max(1, w)
     this.h = Math.max(1, h)
     const { gl, hasFloatColor, maxSamples } = this.dev
-    const colorFmt = hasFloatColor ? gl.RGBA16F : gl.RGBA8
-
-    // Resolve HDR texture FBO
-    this.resolveTex = this.allocTex(this.w, this.h)
-    this.resolveFbo = gl.createFramebuffer()!
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.resolveFbo)
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.resolveTex, 0)
-
-    if (maxSamples > 0) {
-      this.msaaFbo = gl.createFramebuffer()!
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.msaaFbo)
-      this.msaaColor = gl.createRenderbuffer()!
-      gl.bindRenderbuffer(gl.RENDERBUFFER, this.msaaColor)
-      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, maxSamples, colorFmt, this.w, this.h)
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.msaaColor)
-
-      this.msaaDepth = gl.createRenderbuffer()!
-      gl.bindRenderbuffer(gl.RENDERBUFFER, this.msaaDepth)
-      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, maxSamples, gl.DEPTH_COMPONENT24, this.w, this.h)
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.msaaDepth)
-    } else {
-      this.resolveDepth = gl.createRenderbuffer()!
-      gl.bindRenderbuffer(gl.RENDERBUFFER, this.resolveDepth)
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, this.w, this.h)
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.resolveDepth)
+    const float = gl.RGBA16F
+    const byte = gl.RGBA8
+    const attempts: Array<{ internal: number; samples: number; float: boolean }> = []
+    if (hasFloatColor && !this.floatUnavailable) {
+      if (maxSamples > 0 && !this.msaaUnavailable) attempts.push({ internal: float, samples: maxSamples, float: true })
+      attempts.push({ internal: float, samples: 0, float: true })
     }
+    if (maxSamples > 0 && !hasFloatColor && !this.msaaUnavailable) {
+      attempts.push({ internal: byte, samples: maxSamples, float: false })
+    }
+    attempts.push({ internal: byte, samples: 0, float: false })
 
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-      throw Error('Scene framebuffer unavailable')
+    let lastError: unknown
+    for (const attempt of attempts) {
+      if (this.contextLost()) {
+        this.unavailable = true
+        this.w = this.h = 0
+        return
+      }
+      try {
+        const targets = this.allocateTargets(this.w, this.h, attempt.internal, attempt.samples)
+        this.msaaFbo = targets.msaaFbo
+        this.msaaColor = targets.msaaColor
+        this.msaaDepth = targets.msaaDepth
+        this.resolveFbo = targets.resolveFbo
+        this.resolveTex = targets.resolveTex
+        this.resolveDepth = targets.resolveDepth
+        this.mips = targets.mips
+        return
+      } catch (error) {
+        lastError = error
+        if (this.contextLost()) {
+          this.unavailable = true
+          this.w = this.h = 0
+          return
+        }
+        if (attempt.samples > 0) this.msaaUnavailable = true
+        if (attempt.float && attempt.samples === 0) this.floatUnavailable = true
+      }
     }
-    // 5-level Kawase bloom pyramid (1/2, 1/4, 1/8, 1/16, 1/32)
-    let mw = Math.max(2, this.w >> 1)
-    let mh = Math.max(2, this.h >> 1)
-    for (let i = 0; i < 5; i++) {
-      const tex = this.allocTex(mw, mh)
-      const fbo = gl.createFramebuffer()!
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
-      this.mips.push({ fbo, tex, w: mw, h: mh })
-      mw = Math.max(2, mw >> 1)
-      mh = Math.max(2, mh >> 1)
-    }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    this.w = this.h = 0
+    throw lastError instanceof Error ? lastError : Error('Scene framebuffer unavailable')
   }
 
   beginScene() {
+    if (this.unavailable || !this.resolveFbo || !this.mips.length) return
     const { gl } = this.dev
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.msaaFbo ?? this.resolveFbo)
     gl.viewport(0, 0, this.w, this.h)
@@ -237,6 +344,7 @@ export class HDRPipeline {
   }
 
   endAndComposite(timeS: number, bloomStrength = 0.42, exposure = 1.08) {
+    if (this.unavailable || !this.resolveFbo || !this.resolveTex || this.mips.length !== 5) return
     const { gl } = this.dev
     // 1. Resolve MSAA -> HDR texture
     if (this.msaaFbo && this.resolveFbo) {

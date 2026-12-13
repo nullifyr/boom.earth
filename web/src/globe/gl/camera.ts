@@ -3,7 +3,7 @@
  * Projection and map picking stay with the renderer, which keeps this module
  * independent of Three.js and makes its output deterministic in tests.
  */
-import { interpolateTrackAt } from '../carpetMesh'
+import { createAircraftScratch, interpolateTrackAtInto } from '../carpetMesh'
 import { isCandidate } from '@/data/interpretation'
 import type { PublishedEvent } from '@/data/types'
 import type { AppState } from '@/state/store'
@@ -42,6 +42,7 @@ export interface CameraUpdate {
   yawDeg: number
   shiftX: number
   shiftY: number
+  flying: boolean
   moving: boolean
   manual?: boolean
 }
@@ -121,7 +122,8 @@ export class CameraDirector {
   private readonly detach: () => void
   private pose: CameraPose = copyPose(INITIAL)
   private flight: Flight | null = null
-  private lastKey = ''
+  private lastPhase: BoomSequenceSample['phase'] = 'idle'
+  private readonly craft = createAircraftScratch()
   private lastIntentKey = ''
   private lastViewportKey = ''
   private lastGesture = 0
@@ -154,37 +156,33 @@ export class CameraDirector {
       this.invalidateFrame()
     }
 
-    const key = this.intentKey(st, sample, reduced, vp)
-    const intentKey = this.intentIdentity(st, reduced, vp)
+    const intentKey = this.intentIdentity(st)
+    const changed = intentKey !== this.lastIntentKey
     const viewportKey = `${vp.width}x${vp.height}|${st.uiInsets.top},${st.uiInsets.right},${st.uiInsets.bottom},${st.uiInsets.left}`
-    if (intentKey !== this.lastIntentKey) Object.assign(this.controls, createOrbitControlState())
-    const target = this.resolveTarget(st, sample, event, reduced, vp)
-    if (!this.initialized) {
-      this.initialized = true
-      this.lastKey = key
-      this.lastIntentKey = intentKey
-      this.lastViewportKey = viewportKey
+    const resized = viewportKey !== this.lastViewportKey
+    const phaseChanged = this.lastPhase !== sample.phase
+    if (changed) {
       this.interrupted = false
-      this.pose = copyPose(target)
-      this.flight = null
-    } else if (viewportKey !== this.lastViewportKey) {
-      this.lastViewportKey = viewportKey
-      this.lastKey = key
-      this.lastIntentKey = intentKey
-      this.interrupted = false
-      this.pose = copyPose(target)
-      this.flight = null
-    } else if (key !== this.lastKey) {
-      this.lastKey = key
-      const intentChanged = intentKey !== this.lastIntentKey
-      this.lastIntentKey = intentKey
-      if (intentChanged) {
-        this.interrupted = false
-        this.beginFlight(target, reduced, sample.phase === 'settle')
-      } else if (!this.interrupted) {
-        this.beginFlight(target, reduced, sample.phase === 'settle')
-      }
+      Object.assign(this.controls, createOrbitControlState())
     }
+    const target = this.resolveTarget(st, sample, event, reduced, vp)
+    if (!this.initialized || (reduced && !this.interrupted)) {
+      this.initialized = true
+      this.pose = copyPose(target)
+      this.flight = null
+    } else if (changed) {
+      this.beginFlight(target, false)
+    } else if (phaseChanged && sample.phase === 'manual' && event && isCandidate(event)) {
+      // Pausing a pass freezes the camera too, including an unfinished fly-in.
+      this.flight = null
+    } else if (!this.interrupted) {
+      if (this.flight) this.flight.to = copyPose(target)
+      else if (phaseChanged && sample.phase === 'settle') this.beginFlight(target, true)
+      else if (resized) this.pose = copyPose(target)
+    }
+    this.lastIntentKey = intentKey
+    this.lastViewportKey = viewportKey
+    this.lastPhase = sample.phase
 
     const safeDt = clamp(dt, 0, 0.1)
     let moving = false
@@ -219,28 +217,18 @@ export class CameraDirector {
   }
 
   private result(moving: boolean): CameraUpdate {
-    return { lat: this.pose.lat, lon: this.pose.lon, altKm: this.pose.altKm, pitchDeg: this.pose.pitchDeg, yawDeg: this.pose.yawDeg, shiftX: this.pose.shiftX, shiftY: this.pose.shiftY, moving, manual: this.interrupted }
+    return { lat: this.pose.lat, lon: this.pose.lon, altKm: this.pose.altKm, pitchDeg: this.pose.pitchDeg, yawDeg: this.pose.yawDeg, shiftX: this.pose.shiftX, shiftY: this.pose.shiftY, moving, flying: !!this.flight, manual: this.interrupted }
   }
 
-  private beginFlight(target: CameraPose, reduced: boolean, settle: boolean): void {
-    if (reduced) {
-      this.pose = copyPose(target)
-      this.flight = null
-      return
-    }
+  private beginFlight(target: CameraPose, settle: boolean): void {
     this.flight = { from: copyPose(this.pose), to: copyPose(target), elapsed: 0, duration: settle ? 1.2 : 2.4 }
   }
 
-  private intentKey(st: AppState, sample: BoomSequenceSample, reduced: boolean, vp: Viewport): string {
-    return `${this.intentIdentity(st, reduced, vp)}|${sample.phase}`
-  }
-
-  private intentIdentity(st: AppState, reduced: boolean, vp: Viewport): string {
+  private intentIdentity(st: AppState): string {
     const i = st.cameraIntent
-    const size = isPhone(vp) ? 's' : 'w'
-    if (i.kind === 'overview') return `overview|${size}|${reduced ? 'r' : 'm'}`
-    if (i.kind === 'place') return `place:${i.lat.toFixed(3)},${i.lon.toFixed(3)}|${size}|${reduced ? 'r' : 'm'}`
-    return `event:${i.eventId}:${st.sequenceTrigger}|${size}|${reduced ? 'r' : 'm'}`
+    if (i.kind === 'overview') return st.view
+    if (i.kind === 'place') return `place:${i.lat},${i.lon},${i.radiusKm}`
+    return `event:${i.eventId}:${st.sequenceTrigger}`
   }
 
   private resolveTarget(st: AppState, sample: BoomSequenceSample, event: PublishedEvent | null, reduced: boolean, vp: Viewport): CameraPose {
@@ -252,9 +240,12 @@ export class CameraDirector {
       const out = specToCamera({ ...p, shiftX: mobile ? 0 : clamp(shift.shiftX, -0.30, 0.30), shiftY: 0.10 }, true)
       if (!mobile) {
         const available = Math.max(320, vp.width - st.uiInsets.left - st.uiInsets.right - 85)
-        const diameter = Math.min(vp.height * .88, available)
+        const height = st.view === 'landing' ? vp.height * .88 :
+          Math.max(120, vp.height - st.uiInsets.top - st.uiInsets.bottom - 48)
+        const diameter = Math.min(height, available)
         out.altKm = EARTH_RADIUS_KM * (Math.hypot(1, vp.height / (diameter * Math.tan(19 * Math.PI / 180))) - 1)
-        if (st.view !== 'landing') out.shiftY = shift.shiftY + .08
+        if (st.view !== 'landing') out.shiftY = shift.shiftY
+        if (st.view !== 'landing') out.pitchDeg = 0
       }
       if (mobile) {
         out.altKm = clamp(45_000 + (844 - vp.height) * 18, 36_000, 52_000)
@@ -284,11 +275,11 @@ export class CameraDirector {
 
     const canChase = phaseCanChase(sample, event, reduced) && !this.interrupted && !!event
     if (canChase && event) {
-      const craft = interpolateTrackAt(event.track_pts, sample.relS)
+      const craft = this.craft
       const midJ = Math.floor(event.carpet_grid.y_km.length / 2)
       const startLat = event.carpet_grid.lat[0]?.[midJ] ?? intent.lat
       const startLon = event.carpet_grid.lon[0]?.[midJ] ?? intent.lon
-      if (craft) {
+      if (interpolateTrackAtInto(event.track_pts, sample.relS, craft)) {
         if (sample.phase === 'arm' || sample.phase === 'chase') {
           const p = boomChasePose(vp, st.uiInsets, craft.world, { lat: startLat, lon: startLon })
           p.headingDeg = intent.headingDeg - 16

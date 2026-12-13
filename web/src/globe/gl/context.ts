@@ -10,6 +10,26 @@ export interface GLDevice {
   anisoExt: EXT_texture_filter_anisotropic | null
 }
 
+function contextLost(gl: WebGL2RenderingContext): boolean {
+  try {
+    return typeof gl.isContextLost === 'function' && gl.isContextLost()
+  } catch {
+    return true
+  }
+}
+
+function supportedSamples(gl: WebGL2RenderingContext, format: number): number[] {
+  if (contextLost(gl)) return []
+  try {
+    const value = gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES)
+    if (!value || typeof value.length !== 'number') return []
+    return Array.from(value as ArrayLike<unknown>)
+      .filter((sample): sample is number => typeof sample === 'number' && Number.isInteger(sample) && sample > 0)
+  } catch {
+    return []
+  }
+}
+
 export function createDevice(canvas: HTMLCanvasElement): GLDevice {
   const gl = canvas.getContext('webgl2', {
     alpha: false,
@@ -21,17 +41,27 @@ export function createDevice(canvas: HTMLCanvasElement): GLDevice {
   })
   if (!gl) throw new Error('WebGL2 unavailable')
 
-  const hasFloatColor = Boolean(
-    gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'),
-  )
-  gl.getExtension('OES_texture_float_linear')
-  const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
-  const maxAniso = anisoExt ? Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1
+  let hasFloatColor = false
+  try {
+    hasFloatColor = Boolean(
+      gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'),
+    )
+    gl.getExtension('OES_texture_float_linear')
+  } catch {
+    hasFloatColor = false
+  }
+  let anisoExt: EXT_texture_filter_anisotropic | null = null
+  let maxAniso = 1
+  try {
+    anisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
+    maxAniso = anisoExt ? Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1
+  } catch {
+    anisoExt = null
+  }
   // Some GPUs support multisampling RGBA8 but not floating-point color.
-  const samples = (format: number): Int32Array => gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES)
-  const depth = samples(gl.DEPTH_COMPONENT24)
-  const maxSamples = Math.max(0, ...samples(hasFloatColor ? gl.RGBA16F : gl.RGBA8)
-    .filter(n => n <= 4 && depth.includes(n)))
+  const depth = supportedSamples(gl, gl.DEPTH_COMPONENT24)
+  const color = supportedSamples(gl, hasFloatColor ? gl.RGBA16F : gl.RGBA8)
+  const maxSamples = Math.max(0, ...color.filter(n => n <= 4 && depth.includes(n)))
 
   return { gl, hasFloatColor, maxSamples, maxAniso, anisoExt }
 }

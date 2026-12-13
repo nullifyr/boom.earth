@@ -135,11 +135,11 @@ export function GlobeOverlay({ runtime }: { runtime: GlobeRuntime }) {
       }
 
       // On a phone the wavefront, aircraft and replay clock share the
-      // top of the map. Keep the compact label across from SUN / ALT.
+      // top of the map. Keep the compact label above SUN / ALT.
       const compact = w - rightInset < 510
       const mapBottom = h - st.uiInsets.bottom
       const craftLabel = compact && aircraft
-        ? { ...aircraft, x: 118, y: mapBottom - 16,
+        ? { ...aircraft, x: 118, y: mapBottom - 63,
             visible: aircraft.visible && aircraft.x > 0 && aircraft.x < w &&
               aircraft.y > topInset && aircraft.y < mapBottom && mapBottom > topInset + 90 }
         : aircraft

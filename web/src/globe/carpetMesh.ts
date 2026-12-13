@@ -4,7 +4,7 @@
  * dependency. World coordinates use the globe convention from `gl/math`.
  */
 import type { CarpetGrid, TrackPoint } from '@/data/types'
-import { clamp, EARTH_RADIUS_KM, latLonToWorld, type Vec3 } from './gl/math'
+import { clamp, DEG, EARTH_RADIUS_KM, latLonToWorld, type Vec3 } from './gl/math'
 
 // Older signed bundles can cross +/-180 degrees. Interpolate on the short local
 // branch, retaining the continuous longitude for labels and hover readouts.
@@ -39,6 +39,11 @@ export class GeometryVec3 {
     this.x = x; this.y = y; this.z = z
     this[0] = x; this[1] = y; this[2] = z
     return this
+  }
+
+  setGeographic(lat: number, lon: number, radius: number): this {
+    const horizontal = Math.cos(lat * DEG) * radius
+    return this.set(horizontal * Math.cos(lon * DEG), radius * Math.sin(lat * DEG), -horizontal * Math.sin(lon * DEG))
   }
 
   copy(v: VectorLike): this {
@@ -156,7 +161,7 @@ export function extractWavefrontIsochroneInto(grid: CarpetGrid, tRelS: number, p
       dst.lat = lat0 + (lat1 - lat0) * f
       dst.lon = interpolateLongitude(lon0, lon1, f)
       dst.side = clamp((grid.y_km[j] ?? 0) / halfW, -1, 1)
-      dst.world.copy(worldPoint(dst.lat, dst.lon, liftRadius))
+      dst.world.setGeographic(dst.lat, dst.lon, liftRadius)
       break
     }
   }
@@ -214,15 +219,17 @@ export function interpolateTrackAtInto(trackPts: readonly TrackPoint[], tRelS: n
   }
   const p0 = trackPts[seg], p1 = trackPts[seg + 1]
   const dt = p1.t_rel_s - p0.t_rel_s
-  const u = clamp(Math.abs(dt) < 1e-6 ? 0 : (tRelS - p0.t_rel_s) / dt, -0.5, 1.8)
+  // Keep the final segment velocity through the allowed late display window.
+  const boundedTime = clamp(tRelS, first.t_rel_s - 5, last.t_rel_s + 35)
+  const u = Math.abs(dt) < 1e-6 ? 0 : (boundedTime - p0.t_rel_s) / dt
   out.lat = p0.lat + (p1.lat - p0.lat) * u
   out.lon = interpolateLongitude(p0.lon, p1.lon, u)
-  out.altKm = Math.max(0.2, p0.alt_km + (p1.alt_km - p0.alt_km) * clamp(u, 0, 1))
+  out.altKm = Math.max(0.2, p0.alt_km + (p1.alt_km - p0.alt_km) * u)
   const radius = 1 + (out.altKm + altBoostKm) / EARTH_RADIUS_KM
-  out.world.copy(worldPoint(out.lat, out.lon, radius))
-  const w0 = worldPoint(p0.lat, p0.lon, radius), w1 = worldPoint(p1.lat, p1.lon, radius)
+  out.world.setGeographic(out.lat, out.lon, radius)
+  out.up.setGeographic(p0.lat, p0.lon, radius)
+  out.forward.setGeographic(p1.lat, p1.lon, radius).sub(out.up)
   out.up.copy(out.world).normalize()
-  out.forward.copy(w1).sub(w0)
   out.forward.addScaledVector(out.up, -out.forward.dot(out.up))
   if (out.forward.lengthSq() < 1e-12) out.forward.set(0, 1, 0)
   else out.forward.normalize()

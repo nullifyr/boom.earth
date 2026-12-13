@@ -53,7 +53,7 @@ export function App() {
         return
       }
 
-      if (typing) return
+      if (typing || st.aboutOpen) return
 
       if (e.key === '/') {
         e.preventDefault()

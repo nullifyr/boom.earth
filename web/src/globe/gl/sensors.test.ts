@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AppState } from '@/state/store'
 import type { CatalogEventSummary, PublishedEvent } from '@/data/types'
-import { buildSensorPoints, eventOverviewState, SENSOR_STATE } from './sensors'
+import { facingCosine, buildSensorPoints, eventOverviewState, SENSOR_STATE } from './sensors'
 import { PLACE_FRAG, PLACE_VERT, SENSORS_FRAG, SENSORS_VERT } from '../shaders/sensors'
 
 const catalogEvent = (verdict: CatalogEventSummary['verdict'], id: string): CatalogEventSummary => ({
@@ -128,4 +128,13 @@ describe('raw marker shaders', () => {
     expect(PLACE_FRAG).toContain('uRing')
     expect(PLACE_FRAG).not.toContain('three')
   })
+})
+
+it('uses the viewing angle at both station and place markers regardless of camera altitude', () => {
+  for (const altitude of [36, 251, 394, 476, 2962]) {
+    const d = altitude / 6371
+    expect(facingCosine([1,0,0], [1 + .6*d, .8*d, 0], [1,0,0])).toBeCloseTo(.6)
+    expect(facingCosine([1,0,0], [1 - d, 0, 0], [1,0,0])).toBeLessThan(0)
+  }
+  expect(facingCosine([1,0,0], [1,0,0], [1,0,0])).toBe(0)
 })
